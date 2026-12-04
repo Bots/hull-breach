@@ -15,3 +15,9 @@ obj/
 # OS cruft
 .DS_Store
 Thumbs.db
+
+# SDK installer downloads (.unitypackage etc.) -- not checked in; the
+# actually-imported content lives under unity/HullBreach/Assets/Photon/
+# already, these source archives are just redundant local scratch. See
+# docs/PHOTON_SETUP.md for where to re-download them.
+/sdks/
