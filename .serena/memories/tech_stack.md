@@ -1,5 +1,16 @@
-# Tech Stack (planned, not yet implemented)
+# Tech Stack
 
-Unity 2022 LTS + C#. Networking: Photon Fusion 2 + Photon Voice 2 — Voice2 specifically chosen for native per-speaker distance-based audio, required by the comms-degradation mechanic (see README/MVP_PLAN Phase 3). Also planned: Input System package, TextMeshPro, ProBuilder (greybox levels).
+Unity 6000.0.85f2 + C#. Real project exists at unity/HullBreach/ (created
+2026-12, see git log). Networking (Photon Fusion2 + Voice2) NOT yet
+wired into the project -- planned per docs/MVP_PLAN.md but no Photon App
+IDs configured as of this writing. Check unity/HullBreach/Packages/manifest.json
+before assuming Photon packages are installed.
 
-No Unity project exists in the repo yet — no Assets/, Packages/, or ProjectSettings/ directories. MVP_PLAN.md Phase 0 specifies the exact folder layout and package list to create it. Do not assume the project has been scaffolded without checking the repo tree first.
+Separately, core/HullBreach.Core and core/HullBreach.Core.Tests are a
+standalone netstandard2.1 class library + xunit test project holding
+pure (UnityEngine-free) logic -- ClarityCalculator and the Phase 4 puzzle
+logic (ConfluxVentsLogic, CipherLockLogic, DeadMansSwitchLogic, AlarmBus).
+This is deliberate: logic is written and designed here first, verified
+with `dotnet test`, and only ported into Unity MonoBehaviour wrappers
+once proven. See `mem:environment/unity_setup` for why this split exists
+and for licensing/Hub quirks on this machine.
