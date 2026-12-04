@@ -40,5 +40,21 @@ says "UnknownUnityVersion", Packages/manifest.json is missing) with exit
 code 0 and no error -- always verify ProjectVersion.txt and
 Packages/manifest.json after creation rather than trusting the exit code.
 
+**Photon Fusion/Voice SDK import:** see the `unity-game-development`
+Hermes skill (`references/photon-fusion-voice-setup.md`) for the full
+recipe -- Mono.Cecil/UPM dependency chain, com.unity.ugui requirement
+for Voice's demo scripts, the two-pass compile workaround after
+`-importPackage`, and the shared PhotonAppSettings.asset schema. This
+project's Fusion/Voice App IDs are recorded in docs/PHOTON_SETUP.md.
+
+**GitHub LFS budget exceeded on the Bots account:** fixed by routing
+this repo's LFS blobs through self-hosted Forgejo instead
+(`.lfsconfig` -> `https://git.botsone.dev/bots/hull-breach.git/info/lfs`,
+a full mirror of this repo also lives there as `forgejo` remote) while
+git history/refs stay on GitHub via `origin`. See the
+`github-repo-management` skill's "Git LFS storage/bandwidth budget"
+section for the exact verified recipe if this needs to be redone for
+another repo.
+
 See `mem:suggested_commands` for the exact launch command for this
 project's Editor instance.
