@@ -18,22 +18,35 @@ namespace HullBreach.Gameplay
     {
         [SerializeField] private NetworkObject _testButtonPrefab;
         [SerializeField] private Vector3 _testButtonSpawnPosition = new(0f, 1f, 3f);
+        [SerializeField] private NetworkObject _airlockPrefab;
+        [SerializeField] private Vector3 _airlockSpawnPosition = Vector3.zero;
 
         private async void Start()
         {
             NetworkRunner runner = NetworkRunner.Instances.FirstOrDefault(r => r != null && r.IsRunning);
-            if (runner == null || !runner.IsSceneAuthority || _testButtonPrefab == null)
+            if (runner == null || !runner.IsSceneAuthority)
+            {
+                return;
+            }
+
+            await TrySpawn(runner, _testButtonPrefab, _testButtonSpawnPosition);
+            await TrySpawn(runner, _airlockPrefab, _airlockSpawnPosition);
+        }
+
+        private static async System.Threading.Tasks.Task TrySpawn(NetworkRunner runner, NetworkObject prefab, Vector3 position)
+        {
+            if (prefab == null)
             {
                 return;
             }
 
             try
             {
-                await runner.SpawnAsync(_testButtonPrefab, _testButtonSpawnPosition, Quaternion.identity);
+                await runner.SpawnAsync(prefab, position, Quaternion.identity);
             }
             catch (System.Exception e)
             {
-                Debug.LogError($"{nameof(DiveSceneBootstrap)}: exception spawning test button prop: {e}");
+                Debug.LogError($"{nameof(DiveSceneBootstrap)}: exception spawning '{prefab.name}': {e}");
             }
         }
     }

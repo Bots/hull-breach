@@ -1,0 +1,94 @@
+using Fusion;
+using HullBreach.Player;
+using UnityEngine;
+
+namespace HullBreach.Gameplay
+{
+    /// <summary>
+    /// MVP_PLAN Phase 2.3. Networked door state between two ship
+    /// sections. Exposes <see cref="Unlock"/> for later puzzle/switch
+    /// logic (Phase 4) to call; implements <see cref="IInteractable"/>
+    /// itself for now so Phase 2 is testable standalone before any
+    /// puzzle gates it ("wire it to a plain button" per the plan --
+    /// this IS that plain button, for the moment). Once puzzles land,
+    /// a puzzle can still call Unlock() directly; whether the direct
+    /// walk-up-and-press-E path should keep working alongside a gate is
+    /// a Phase 4 design call, not this one.
+    /// </summary>
+    [RequireComponent(typeof(NetworkObject))]
+    public class Airlock : NetworkBehaviour, IInteractable
+    {
+        [SerializeField] private Transform _doorPanel;
+        [SerializeField] private Collider _blockingCollider;
+        [SerializeField] private Vector3 _openLocalPosition = new(0f, 3f, 0f);
+
+        public enum State
+        {
+            Locked,
+            Unlocked,
+        }
+
+        [Networked] public State DoorState { get; private set; } = State.Locked;
+
+        private Vector3 _closedLocalPosition;
+        private State _lastRendered = State.Locked;
+
+        private void Awake()
+        {
+            if (_doorPanel != null)
+            {
+                _closedLocalPosition = _doorPanel.localPosition;
+            }
+        }
+
+        public override void Spawned()
+        {
+            ApplyVisual();
+        }
+
+        public override void Render()
+        {
+            if (DoorState != _lastRendered)
+            {
+                ApplyVisual();
+            }
+        }
+
+        private void ApplyVisual()
+        {
+            _lastRendered = DoorState;
+            bool unlocked = DoorState == State.Unlocked;
+
+            if (_doorPanel != null)
+            {
+                _doorPanel.localPosition = unlocked ? _openLocalPosition : _closedLocalPosition;
+            }
+
+            if (_blockingCollider != null)
+            {
+                _blockingCollider.enabled = !unlocked;
+            }
+        }
+
+        /// <summary>Called by puzzle/switch logic (Phase 4) or, for now, directly via interact.</summary>
+        public void Unlock()
+        {
+            RPC_Unlock();
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        private void RPC_Unlock()
+        {
+            DoorState = State.Unlocked;
+        }
+
+        public string GetInteractPrompt() => DoorState == State.Locked ? "Open Airlock" : null;
+
+        public bool CanInteract() => DoorState == State.Locked;
+
+        public void Interact(PlayerInteractor interactor)
+        {
+            Unlock();
+        }
+    }
+}

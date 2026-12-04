@@ -130,6 +130,7 @@ namespace HullBreach.Editor
             PlayerController controller = root.AddComponent<PlayerController>();
             PlayerInteractor interactor = root.AddComponent<PlayerInteractor>();
             root.AddComponent<Inventory>();
+            root.AddComponent<HullBreach.Gameplay.PlayerSectionTracker>();
 
             // Wire the serialized private fields via SerializedObject
             // (these are [SerializeField] private, not public setters --
