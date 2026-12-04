@@ -32,6 +32,70 @@ namespace HullBreach.Editor
             Debug.Log("NetworkScaffolder: done.");
         }
 
+        private const string LobbyManagerPrefabPath = "Assets/Prefabs/LobbyManagerSingleton.prefab";
+
+        [MenuItem("Tools/Hull Breach/Create Lobby Prefab + Wire Lobby Scene")]
+        public static void CreateLobbyPrefabAndWireLobbyScene()
+        {
+            CreateLobbyManagerPrefab();
+            if (AssetDatabase.LoadAssetAtPath<NetworkRunner>(RunnerPrefabPath) == null)
+            {
+                Debug.LogError($"{nameof(NetworkScaffolder)}: {RunnerPrefabPath} doesn't exist yet -- run " +
+                    "'Create Network Prefabs + Wire Bootstrap' first.");
+                return;
+            }
+
+            WireLobbyScene();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("NetworkScaffolder: lobby wiring done.");
+        }
+
+        private static NetworkObject CreateLobbyManagerPrefab()
+        {
+            GameObject root = new("LobbyManagerSingleton");
+            root.AddComponent<NetworkObject>();
+            root.AddComponent<LobbyManager>();
+
+            System.IO.Directory.CreateDirectory("Assets/Prefabs");
+            PrefabUtility.SaveAsPrefabAsset(root, LobbyManagerPrefabPath);
+            Object.DestroyImmediate(root);
+
+            NetworkObject savedPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(LobbyManagerPrefabPath);
+            Debug.Log($"NetworkScaffolder: wrote {LobbyManagerPrefabPath}.");
+            return savedPrefab;
+        }
+
+        private static void WireLobbyScene()
+        {
+            var scene = EditorSceneManager.OpenScene("Assets/Scenes/Lobby.unity");
+
+            // Re-load by path AFTER the scene switch rather than trusting
+            // the parameters passed in from before it -- OpenScene can
+            // unload/fake-null previously-loaded asset references that
+            // nothing else in the open scene still holds onto.
+            NetworkRunner runnerPrefab = AssetDatabase.LoadAssetAtPath<NetworkRunner>(RunnerPrefabPath);
+            NetworkObject lobbyManagerPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(LobbyManagerPrefabPath);
+
+            GameObject existing = GameObject.Find("LobbyConnector");
+            if (existing != null)
+            {
+                Object.DestroyImmediate(existing);
+            }
+
+            GameObject connectorGo = new("LobbyConnector");
+            LobbyConnector connector = connectorGo.AddComponent<LobbyConnector>();
+
+            var so = new SerializedObject(connector);
+            so.FindProperty("_runnerPrefab").objectReferenceValue = runnerPrefab;
+            so.FindProperty("_lobbyManagerPrefab").objectReferenceValue = lobbyManagerPrefab;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"NetworkScaffolder: wired LobbyConnector into Lobby.unity (runnerPrefab={(runnerPrefab == null ? "NULL" : "ok")}, lobbyManagerPrefab={(lobbyManagerPrefab == null ? "NULL" : "ok")}).");
+        }
+
         private static NetworkObject CreatePlayerPrefab()
         {
             GameObject root = GameObject.CreatePrimitive(PrimitiveType.Capsule);
