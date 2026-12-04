@@ -8,44 +8,26 @@ reproducible on every invocation including `--headless install` and
 mismatch); not worth re-attempting a fix -- use the workarounds below
 instead of re-debugging Hub itself.
 
-**Editor install workaround:** Unity Hub's own download cache
-(`~/.config/unityhub/downloads/Unity-<version>.tar.xz`) is reliable even
-when Hub itself crashes afterward. Extract it directly:
-```
-mkdir -p ~/Unity/Hub/Editor/<version>
-tar -xf ~/.config/unityhub/downloads/Unity-<version>.tar.xz -C ~/Unity/Hub/Editor/<version>
-```
-The resulting `Editor/Unity` binary runs standalone, batchmode and all,
-with no Hub dependency at runtime.
+See the `unity-game-development` Hermes skill for the full, reusable
+version of every lesson below (install/licensing workaround, project
+creation verification, Photon Fusion/Voice SDK import recipe, git
+hygiene for nested Unity projects, Git LFS for SDK binaries, and the
+FusionBootstrap multi-peer Play Mode SIGSEGV fix) -- this memory only
+keeps the project-specific pointers/values.
 
-**Licensing workaround:** manual activation (`.alf`/`.ulf` file exchange)
-is NO LONGER SUPPORTED for Unity Personal (Unity deprecated it) -- don't
-spend time on `-createManualActivationFile` for Personal, it's a dead
-end. Instead use Unity's separate, non-Electron CLI tool (`unity`,
-installed via `curl -fsSL https://public-cdn.cloud.unity3d.com/hub/prod/cli/install.sh | bash`
-to `~/.local/bin/unity`, NOT the same binary as `unityhub`):
-```
-unity auth login            # prints a browser OAuth URL, ~5min window, no password typed anywhere
-unity license activate --personal --accept-eula
-unity license status        # verify
-```
-Once activated this way, the regular Editor binary (any version already
-extracted per above) picks up the license automatically via the shared
-Unity Licensing Client daemon -- no per-editor re-activation needed.
+**Editor binary for this project:**
+`/home/bots/Unity/Hub/Editor/6000.0.85f2/Editor/Unity` -- extracted
+directly from Hub's download cache, licensed via `unity license
+activate --personal --accept-eula` (the CLI tool at `~/.local/bin/unity`,
+not `unityhub`).
 
-**Project creation:** `Unity -batchmode -nographics -quit -createProject <path>`
-works via the direct Editor binary once licensed. Without a valid
-license it silently produces a BROKEN half-project (ProjectVersion.txt
-says "UnknownUnityVersion", Packages/manifest.json is missing) with exit
-code 0 and no error -- always verify ProjectVersion.txt and
-Packages/manifest.json after creation rather than trusting the exit code.
-
-**Photon Fusion/Voice SDK import:** see the `unity-game-development`
-Hermes skill (`references/photon-fusion-voice-setup.md`) for the full
-recipe -- Mono.Cecil/UPM dependency chain, com.unity.ugui requirement
-for Voice's demo scripts, the two-pass compile workaround after
-`-importPackage`, and the shared PhotonAppSettings.asset schema. This
-project's Fusion/Voice App IDs are recorded in docs/PHOTON_SETUP.md.
+**Photon Fusion/Voice:** both imported and wired; App IDs recorded in
+docs/PHOTON_SETUP.md. `NetworkProjectConfig.fusion` has `PeerMode: 1`
+(Multiple) so local multi-peer Play Mode testing works in one process.
+`ProjectSettings/ProjectSettings.asset` has `allowUnsafeCode: 1` set
+deliberately -- do not revert this, Fusion's weaver needs it and
+leaving it at 0 causes a mid-session SIGSEGV the first time Play Mode
+starts with >1 NetworkRunner live (see the skill for why).
 
 **GitHub LFS budget exceeded on the Bots account:** fixed by routing
 this repo's LFS blobs through self-hosted Forgejo instead
