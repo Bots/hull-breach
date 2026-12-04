@@ -1,6 +1,6 @@
 # Task Completion
 
-core/HullBreach.Core(.Tests): once dotnet-sdk is installed, `cd core && dotnet test` must pass before considering any ClarityCalculator/puzzle-logic change done. As of this writing dotnet-sdk is NOT installed on this machine, so recently added logic (ClarityCalculator, ConfluxVentsLogic, CipherLockLogic, DeadMansSwitchLogic) is written carefully but UNVERIFIED by a real compiler/test run -- re-run the full suite at the first opportunity and treat any failure as higher priority than new feature work.
+core/HullBreach.Core(.Tests): `cd core && dotnet test HullBreach.Core.Tests` must pass before considering any ClarityCalculator/puzzle-logic change done. dotnet-sdk IS installed on this machine (verified: `dotnet --list-sdks` -> 10.0.113; no net8.0 runtime present, so project TargetFrameworks must track whatever's actually installed, not assumed defaults -- the test project was originally net8.0 and had to be bumped to net10.0 to run here). As of the last run: 24/24 tests passing.
 
 unity/HullBreach: no automated Unity tests exist yet (no EditMode/PlayMode test assemblies created). Opening the project and confirming it loads without console errors is the current bar; see `mem:suggested_commands` for the direct-Editor launch command (Hub is broken).
 

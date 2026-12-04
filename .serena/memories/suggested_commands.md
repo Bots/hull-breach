@@ -10,16 +10,12 @@ Launch this project's Unity Editor directly (Hub is broken, see `mem:environment
 ```
 Batchmode example (CI-style): add `-batchmode -nographics -quit -logFile -`.
 
-Pure-logic tests (core/HullBreach.Core.Tests) -- requires `dotnet-sdk` to
-be installed (as of this writing it is NOT; only the bare `dotnet-host`/
-`dotnet-runtime` packages are present, `dotnet --list-sdks` prints
-nothing). Once `sudo pacman -S dotnet-sdk` has been run:
+Pure-logic tests (core/HullBreach.Core.Tests): dotnet-sdk and git-lfs are
+BOTH installed on this machine (dotnet 10.0.113; no net8.0 runtime, so
+project TargetFrameworks must match what's actually installed -- see
+`mem:task_completion`). Run tests with a project/dir argument, not bare
+`dotnet test` (there's no .sln in core/, so a bare `dotnet test` from
+core/ fails with MSB1003):
 ```
-cd core && dotnet test
+cd core && dotnet test HullBreach.Core.Tests
 ```
-
-`git-lfs` is also NOT yet installed on this machine as of this writing
-(needed before any binary Unity asset is committed -- see .gitattributes
-at repo root). Check with `command -v git-lfs` before assuming it's
-available; both of these need `sudo pacman -S`, which this agent cannot
-run non-interactively -- hand the exact command to the user.
