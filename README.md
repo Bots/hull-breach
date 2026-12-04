@@ -13,6 +13,13 @@ Inspiration: Destiny raid encounter design (asymmetric information,
 synchronized action, role rotation) crossed with the "friendslop" co-op
 extraction genre (Lethal Company, R.E.P.O., Content Warning).
 
+## Plans
+
+- [`docs/MVP_PLAN.md`](docs/MVP_PLAN.md) — granular, phase-by-phase build
+  plan for the MVP (project setup through friend-group playtesting).
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — higher-level milestone roadmap
+  from MVP through 1.0 launch.
+
 ## Session structure (one "dive")
 
 1. **Lobby** — pick a derelict (difficulty/biome tier); each player picks a
