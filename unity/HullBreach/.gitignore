@@ -42,3 +42,7 @@ ExportedObj/
 
 # Crashlytics generated file
 crashlytics-build.properties
+
+# Mono crash dumps (produced if the Editor segfaults during batchmode
+# automated testing) -- debug-only, never meant to be committed.
+mono_crash.mem.*

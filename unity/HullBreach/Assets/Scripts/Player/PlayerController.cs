@@ -1,0 +1,104 @@
+using Fusion;
+using HullBreach.Networking;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace HullBreach.Player
+{
+    /// <summary>
+    /// MVP_PLAN Phase 1.1. Networked first-person walk/sprint/crouch.
+    /// Jump deliberately omitted per the plan ("ship corridors don't
+    /// need it, keep scope tight") -- the Jump bit already exists on
+    /// <see cref="NetworkInputData"/> for when/if that changes, it's
+    /// just unread here.
+    ///
+    /// Movement runs in FixedUpdateNetwork (so it only executes on
+    /// ticks that have authoritative input -- the state authority
+    /// simulates every player; proxies just interpolate via the
+    /// NetworkTransform component on this prefab). Look rotation is
+    /// split: yaw rotates the whole body (networked, so it's visible to
+    /// everyone), pitch only rotates the local camera child and is never
+    /// networked -- other players don't need to see how far up/down you
+    /// personally are looking.
+    /// </summary>
+    [RequireComponent(typeof(NetworkObject))]
+    [RequireComponent(typeof(CharacterController))]
+    public class PlayerController : NetworkBehaviour
+    {
+        [SerializeField] private Transform _cameraPivot;
+        [SerializeField] private float _walkSpeed = 3.5f;
+        [SerializeField] private float _sprintSpeed = 6f;
+        [SerializeField] private float _crouchSpeed = 1.75f;
+        [SerializeField] private float _standHeight = 1.8f;
+        [SerializeField] private float _crouchHeight = 1.0f;
+        [SerializeField] private float _lookSensitivity = 0.1f;
+        [SerializeField] private float _minPitch = -80f;
+        [SerializeField] private float _maxPitch = 80f;
+
+        private CharacterController _controller;
+        private float _pitch;
+
+        /// <summary>True while crouched -- Phase 4/5 (noise/visibility checks) will want to read this.</summary>
+        public bool IsCrouching { get; private set; }
+
+        /// <summary>True while sprinting -- Phase 5's AI noise detection will want to read this.</summary>
+        public bool IsSprinting { get; private set; }
+
+        private void Awake()
+        {
+            _controller = GetComponent<CharacterController>();
+        }
+
+        public override void Spawned()
+        {
+            if (_cameraPivot != null)
+            {
+                // Only the locally-owned player needs a live camera --
+                // remote copies on this client should not be rendering
+                // from another player's eyes.
+                _cameraPivot.gameObject.SetActive(HasInputAuthority);
+            }
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!GetInput(out NetworkInputData input))
+            {
+                return;
+            }
+
+            // Yaw (left/right look) rotates the whole networked body --
+            // everyone needs to see which way you're facing.
+            transform.Rotate(Vector3.up, input.LookDelta.x * _lookSensitivity);
+
+            bool wantsCrouch = input.Buttons.IsSet(InputButton.Crouch);
+            bool wantsSprint = input.Buttons.IsSet(InputButton.Sprint) && !wantsCrouch;
+
+            IsCrouching = wantsCrouch;
+            IsSprinting = wantsSprint;
+
+            _controller.height = Mathf.MoveTowards(_controller.height, wantsCrouch ? _crouchHeight : _standHeight, Runner.DeltaTime * 4f);
+
+            float speed = wantsCrouch ? _crouchSpeed : (wantsSprint ? _sprintSpeed : _walkSpeed);
+
+            Vector3 moveDir = transform.right * input.MoveDirection.x + transform.forward * input.MoveDirection.y;
+            _controller.Move(moveDir * speed * Runner.DeltaTime);
+        }
+
+        private void Update()
+        {
+            // Pitch (up/down look) is purely a local camera concern --
+            // intentionally NOT networked, read directly off the mouse
+            // every regular Unity frame (not gated on the fixed
+            // simulation tick) for smooth, non-stepped mouse feel.
+            if (!HasInputAuthority || _cameraPivot == null || Mouse.current == null)
+            {
+                return;
+            }
+
+            Vector2 delta = Mouse.current.delta.ReadValue();
+            _pitch = Mathf.Clamp(_pitch - delta.y * _lookSensitivity, _minPitch, _maxPitch);
+            _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+    }
+}
