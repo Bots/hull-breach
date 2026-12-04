@@ -308,7 +308,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
---- !u!1 &1767373944
+--- !u!1 &1060453732
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -316,8 +316,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1767373946}
-  - component: {fileID: 1767373945}
+  - component: {fileID: 1060453735}
+  - component: {fileID: 1060453734}
+  - component: {fileID: 1060453733}
   m_Layer: 0
   m_Name: LobbyConnector
   m_TagString: Untagged
@@ -325,13 +326,26 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1767373945
+--- !u!114 &1060453733
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1767373944}
+  m_GameObject: {fileID: 1060453732}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1529314749e4713bb9035b4c2de71bdc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _connector: {fileID: 1060453734}
+--- !u!114 &1060453734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1060453732}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5423df7e068a9dc5581c6b79882983cf, type: 3}
@@ -339,13 +353,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _runnerPrefab: {fileID: 4927459297913954075, guid: 0bf17a4e485dec021a63fc436b9b8e56, type: 3}
   _lobbyManagerPrefab: {fileID: 865828695560982730, guid: c27781a7df586eb678b8bdcc48b3b700, type: 3}
---- !u!4 &1767373946
+--- !u!4 &1060453735
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1767373944}
+  m_GameObject: {fileID: 1060453732}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -360,4 +374,4 @@ SceneRoots:
   m_Roots:
   - {fileID: 11747071}
   - {fileID: 77636966}
-  - {fileID: 1767373946}
+  - {fileID: 1060453735}

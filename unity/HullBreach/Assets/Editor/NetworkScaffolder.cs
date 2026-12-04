@@ -91,9 +91,18 @@ namespace HullBreach.Editor
             so.FindProperty("_lobbyManagerPrefab").objectReferenceValue = lobbyManagerPrefab;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // Minimal IMGUI lobby UI (create/join/ready-up) so a human
+            // can actually click through this in Play Mode -- real
+            // Canvas/TMP UI is Phase 8, but Phase 1.6's human playtest
+            // checkpoint needs *something* clickable now.
+            LobbyDebugUI debugUi = connectorGo.AddComponent<LobbyDebugUI>();
+            var debugUiSo = new SerializedObject(debugUi);
+            debugUiSo.FindProperty("_connector").objectReferenceValue = connector;
+            debugUiSo.ApplyModifiedPropertiesWithoutUndo();
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"NetworkScaffolder: wired LobbyConnector into Lobby.unity (runnerPrefab={(runnerPrefab == null ? "NULL" : "ok")}, lobbyManagerPrefab={(lobbyManagerPrefab == null ? "NULL" : "ok")}).");
+            Debug.Log($"NetworkScaffolder: wired LobbyConnector + LobbyDebugUI into Lobby.unity (runnerPrefab={(runnerPrefab == null ? "NULL" : "ok")}, lobbyManagerPrefab={(lobbyManagerPrefab == null ? "NULL" : "ok")}).");
         }
 
         private static NetworkObject CreatePlayerPrefab()
