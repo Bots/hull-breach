@@ -1,17 +1,21 @@
 # Task Completion
 
-core/HullBreach.Core(.Tests): `cd core && dotnet test HullBreach.Core.Tests` must pass before considering any ClarityCalculator/puzzle-logic change done. dotnet-sdk IS installed on this machine (verified: `dotnet --list-sdks` -> 10.0.113; no net8.0 runtime present, so project TargetFrameworks must track whatever's actually installed, not assumed defaults -- the test project was originally net8.0 and had to be bumped to net10.0 to run here). As of the last run: 24/24 tests passing.
+core/HullBreach.Core(.Tests): `cd core && dotnet test HullBreach.Core.Tests` must pass before considering any ClarityCalculator/puzzle-logic change done. dotnet-sdk IS installed on this machine (verified: `dotnet --list-sdks` -> 10.0.113; no net8.0 runtime present). As of the last run: 24/24 tests passing.
 
-unity/HullBreach: a real automated test harness now exists --
-Assets/Editor/SmokeTestRunner.cs enters Play Mode in batchmode, polls
-for N connected NetworkRunners + spawned NetworkObjects, and exits with
-code 0/1. Phase 0.7 checkpoint (MVP_PLAN.md) has been run for real and
-PASSED (2 Shared-mode peers connected + spawned over Photon's real cloud
-relay in 3.4s) -- not just claimed. For ANY future networking change,
-extend this harness rather than only eyeballing a manual Play session;
-see `mem:environment/unity_setup` for the allowUnsafeCode/domain-reload
-pitfalls that will SIGSEGV the Editor if skipped when running it.
-Beyond that harness, a plain `-batchmode -nographics -quit` pass with
+unity/HullBreach: two real automated test harnesses exist in
+Assets/Editor/ -- SmokeTestRunner.cs (Phase 0.7: 2 peers connect +
+spawn in Bootstrap.unity) and LobbySmokeTestRunner.cs (Phase 1.5:
+Connector A creates a room by code, Connector B joins by that exact
+code, both land in the same session with the LobbyManager singleton
+spawned once). Both PASS as of the last run, re-verified together
+(no regression) after Phase 1.5 landed. For ANY future networking
+change, extend one of these harnesses rather than only eyeballing a
+manual Play session; see `mem:environment/unity_setup` + the
+unity-game-development skill for pitfalls that will SIGSEGV the Editor
+or silently fake-null asset references if skipped (allowUnsafeCode,
+EditorSceneManager.OpenScene reference invalidation, Spawn vs
+SpawnAsync, multi-peer SceneManager.GetActiveScene unreliability).
+Beyond that, a plain `-batchmode -nographics -quit` pass with
 `grep -c "error CS"` == 0 is still the baseline bar for any script
 change; see `mem:suggested_commands` for the direct-Editor launch
 command (Hub is broken).
