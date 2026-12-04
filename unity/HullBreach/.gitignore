@@ -1,0 +1,44 @@
+# Unity-generated folders/files for THIS project only — never commit these.
+# (Scoped here rather than the repo root .gitignore so these patterns
+# don't accidentally swallow the sibling core/ .NET projects' real files,
+# e.g. their legitimate *.csproj.)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# Visual Studio / Rider / VS Code generated (Unity auto-regenerates these
+# at the project root for IDE support)
+.vs/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vscode/
+
+# Unity3D generated meta files that should NOT be ignored are *.meta —
+# do not add a rule for those; they must be tracked.
+
+ExportedObj/
+.consulo/
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# Crashlytics generated file
+crashlytics-build.properties
