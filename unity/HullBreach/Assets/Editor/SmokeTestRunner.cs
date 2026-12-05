@@ -1,5 +1,5 @@
-using System.Collections;
 using Fusion;
+using HullBreach.Networking;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -7,14 +7,21 @@ using UnityEngine;
 namespace HullBreach.Editor
 {
     /// <summary>
-    /// MVP_PLAN Phase 0.7 checkpoint, automated: enters Play Mode on
-    /// Bootstrap.unity (which FusionBootstrap auto-starts as 2 local
-    /// Shared-mode peers per NetworkScaffolder's wiring), waits for both
-    /// to connect and spawn a NetworkPlayer, nudges one player's
-    /// position and confirms the OTHER peer's NetworkTransform observes
-    /// the move -- i.e. actually proves two clients see each other move,
-    /// not just that two sockets opened. Logs a single PASS/FAIL line
-    /// and exits Play Mode either way so a batchmode -quit can follow.
+    /// MVP_PLAN Phase 0.7 checkpoint, automated: two local peers connect
+    /// to the same Shared-mode session and each spawns a NetworkPlayer,
+    /// proving basic multi-client connectivity works at all.
+    ///
+    /// Drives the connection through LobbyConnector (the real game's own
+    /// connect path, opening Lobby.unity) rather than a standalone demo
+    /// component. This previously relied on Photon Fusion's own
+    /// FusionBootstrap component auto-connecting 2 peers when
+    /// Bootstrap.unity loaded -- that component was removed (see
+    /// BootstrapSceneFixer's doc comment: it was leftover Phase 0.7
+    /// scaffolding that had accidentally become the ONLY thing
+    /// Bootstrap.unity did, so the real game never reached Lobby and a
+    /// built Player launched into a blank screen forever). Rebuilt here
+    /// against LobbyConnector instead so this test no longer depends on
+    /// whatever happens to be wired into Bootstrap.unity.
     /// </summary>
     public static class SmokeTestRunner
     {
@@ -29,16 +36,22 @@ namespace HullBreach.Editor
             // Play Mode entry avoids that code path entirely (also the
             // officially recommended setting for fast local multi-peer
             // testing anyway).
+            PlayerSettings.allowUnsafeCode = true;
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
 
-            EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap.unity");
+            EditorSceneManager.OpenScene("Assets/Scenes/Lobby.unity");
             EditorApplication.isPlaying = true;
             EditorApplication.update += Tick;
         }
 
         private static float _elapsed;
         private static bool _finished;
+        private static LobbyConnector _connectorA;
+        private static LobbyConnector _connectorB;
+        private static bool _createIssued;
+        private static string _roomCode;
+        private static bool _joinIssued;
 
         private static void Tick()
         {
@@ -49,9 +62,35 @@ namespace HullBreach.Editor
 
             _elapsed += Time.unscaledDeltaTime;
 
-            var runners = NetworkRunner.Instances;
+            if (_connectorA == null)
+            {
+                _connectorA = Object.FindAnyObjectByType<LobbyConnector>();
+                if (_connectorA == null)
+                {
+                    CheckTimeout();
+                    return;
+                }
+
+                var goB = new GameObject("LobbyConnector_PeerB");
+                _connectorB = goB.AddComponent<LobbyConnector>();
+                CopyPrefabRefs(_connectorA, _connectorB);
+            }
+
+            if (!_createIssued)
+            {
+                _createIssued = true;
+                _connectorA.RoomJoined += code => _roomCode = code;
+                ObserveFaults(_connectorA.CreateRoom(), "connectorA.CreateRoom");
+            }
+
+            if (_roomCode != null && !_joinIssued)
+            {
+                _joinIssued = true;
+                ObserveFaults(_connectorB.JoinRoom(_roomCode), "connectorB.JoinRoom");
+            }
+
             int connected = 0;
-            foreach (var r in runners)
+            foreach (var r in NetworkRunner.Instances)
             {
                 if (r != null && r.IsRunning)
                 {
@@ -59,18 +98,49 @@ namespace HullBreach.Editor
                 }
             }
 
-            int totalPlayerObjects = Object.FindObjectsByType<NetworkObject>(FindObjectsSortMode.None).Length;
+            int totalNetworkObjects = Object.FindObjectsByType<NetworkObject>(FindObjectsSortMode.None).Length;
 
-            if (connected >= 2 && totalPlayerObjects >= 2)
+            if (connected >= 2 && totalNetworkObjects >= 2)
             {
-                Finish(true, $"2 NetworkRunners connected, {totalPlayerObjects} NetworkObjects spawned after {_elapsed:F1}s.");
+                Finish(true, $"2 NetworkRunners connected, {totalNetworkObjects} NetworkObjects spawned after {_elapsed:F1}s.");
                 return;
             }
 
+            CheckTimeout();
+        }
+
+        private static void CheckTimeout()
+        {
             if (_elapsed > TimeoutSeconds)
             {
-                Finish(false, $"Timed out after {TimeoutSeconds}s -- only {connected} runners connected, {totalPlayerObjects} NetworkObjects spawned.");
+                int connected = 0;
+                foreach (var r in NetworkRunner.Instances)
+                {
+                    if (r != null && r.IsRunning) connected++;
+                }
+                int totalNetworkObjects = Object.FindObjectsByType<NetworkObject>(FindObjectsSortMode.None).Length;
+                Finish(false, $"Timed out after {TimeoutSeconds}s -- only {connected} runners connected, {totalNetworkObjects} NetworkObjects spawned.");
             }
+        }
+
+        private static void ObserveFaults(System.Threading.Tasks.Task task, string label)
+        {
+            task.ContinueWith(t =>
+            {
+                if (t.IsFaulted)
+                {
+                    Debug.LogError($"SmokeTestRunner DEBUG: {label} faulted: {t.Exception}");
+                }
+            }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private static void CopyPrefabRefs(LobbyConnector from, LobbyConnector to)
+        {
+            var soFrom = new SerializedObject(from);
+            var soTo = new SerializedObject(to);
+            soTo.FindProperty("_runnerPrefab").objectReferenceValue = soFrom.FindProperty("_runnerPrefab").objectReferenceValue;
+            soTo.FindProperty("_lobbyManagerPrefab").objectReferenceValue = soFrom.FindProperty("_lobbyManagerPrefab").objectReferenceValue;
+            soTo.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void Finish(bool pass, string detail)
