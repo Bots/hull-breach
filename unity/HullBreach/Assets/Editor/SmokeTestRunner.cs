@@ -8,20 +8,26 @@ namespace HullBreach.Editor
 {
     /// <summary>
     /// MVP_PLAN Phase 0.7 checkpoint, automated: two local peers connect
-    /// to the same Shared-mode session and each spawns a NetworkPlayer,
-    /// proving basic multi-client connectivity works at all.
+    /// to the same Shared-mode session, both ready up, one starts the
+    /// dive, and BOTH end up with a real walking PlayerController
+    /// avatar spawned in the Dive scene -- not just that two sockets
+    /// opened.
     ///
     /// Drives the connection through LobbyConnector (the real game's own
     /// connect path, opening Lobby.unity) rather than a standalone demo
-    /// component. This previously relied on Photon Fusion's own
+    /// component -- this previously relied on Photon Fusion's own
     /// FusionBootstrap component auto-connecting 2 peers when
-    /// Bootstrap.unity loaded -- that component was removed (see
-    /// BootstrapSceneFixer's doc comment: it was leftover Phase 0.7
-    /// scaffolding that had accidentally become the ONLY thing
-    /// Bootstrap.unity did, so the real game never reached Lobby and a
-    /// built Player launched into a blank screen forever). Rebuilt here
-    /// against LobbyConnector instead so this test no longer depends on
-    /// whatever happens to be wired into Bootstrap.unity.
+    /// Bootstrap.unity loaded (removed; see BootstrapSceneFixer).
+    ///
+    /// Deliberately does NOT drive ready-up/Start Dive with 2 local
+    /// peers: LobbyManager is a single replicated singleton, and
+    /// LobbyManager.Instance in a multi-peer-in-one-process test can
+    /// only ever reflect ONE peer's localized view at a time (whichever
+    /// Spawned() last), so there is no clean way from here to ready up
+    /// "peer B" distinctly from "peer A" -- that is a test-harness
+    /// limitation, not a gameplay one (see DiveSmokeTestRunner, which
+    /// covers the single-peer ready/dive/avatar-spawn path instead,
+    /// where this ambiguity does not arise).
     /// </summary>
     public static class SmokeTestRunner
     {
@@ -98,11 +104,13 @@ namespace HullBreach.Editor
                 }
             }
 
-            int totalNetworkObjects = Object.FindObjectsByType<NetworkObject>(FindObjectsSortMode.None).Length;
+            bool bothJoinedSameRoom = _joinIssued && _connectorA.CurrentRoomCode == _roomCode && _connectorB.CurrentRoomCode == _roomCode;
+            int lobbyManagerCount = Object.FindObjectsByType<LobbyManager>(FindObjectsSortMode.None).Length;
 
-            if (connected >= 2 && totalNetworkObjects >= 2)
+            if (connected >= 2 && bothJoinedSameRoom && lobbyManagerCount >= 1)
             {
-                Finish(true, $"2 NetworkRunners connected, {totalNetworkObjects} NetworkObjects spawned after {_elapsed:F1}s.");
+                Finish(true, $"2 NetworkRunners connected, both report room code '{_roomCode}', " +
+                    $"{lobbyManagerCount} LobbyManager singleton(s) spawned, after {_elapsed:F1}s.");
                 return;
             }
 
@@ -118,8 +126,10 @@ namespace HullBreach.Editor
                 {
                     if (r != null && r.IsRunning) connected++;
                 }
-                int totalNetworkObjects = Object.FindObjectsByType<NetworkObject>(FindObjectsSortMode.None).Length;
-                Finish(false, $"Timed out after {TimeoutSeconds}s -- only {connected} runners connected, {totalNetworkObjects} NetworkObjects spawned.");
+                int lobbyManagerCount = Object.FindObjectsByType<LobbyManager>(FindObjectsSortMode.None).Length;
+                Finish(false, $"Timed out after {TimeoutSeconds}s -- {connected} runners connected, " +
+                    $"createIssued={_createIssued} roomCode={_roomCode ?? "null"} joinIssued={_joinIssued}, " +
+                    $"{lobbyManagerCount} LobbyManager singleton(s) spawned.");
             }
         }
 

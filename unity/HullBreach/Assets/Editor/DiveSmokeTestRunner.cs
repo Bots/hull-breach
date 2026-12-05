@@ -1,6 +1,7 @@
 using Fusion;
 using HullBreach.Gameplay;
 using HullBreach.Networking;
+using HullBreach.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -68,9 +69,11 @@ namespace HullBreach.Editor
             if (_diveIssued)
             {
                 int buttonCount = Object.FindObjectsByType<TestButtonProp>(FindObjectsSortMode.None).Length;
-                if (buttonCount >= 1)
+                int playerCount = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None).Length;
+                if (buttonCount >= 1 && playerCount >= 1)
                 {
-                    Finish(true, $"Dive triggered, {buttonCount} TestButtonProp(s) spawned, after {_elapsed:F1}s.");
+                    Finish(true, $"Dive triggered, {buttonCount} TestButtonProp(s) and {playerCount} " +
+                        $"PlayerController avatar(s) spawned, after {_elapsed:F1}s.");
                     return;
                 }
 
@@ -119,7 +122,8 @@ namespace HullBreach.Editor
                 Finish(false, $"Timed out after {TimeoutSeconds}s. createIssued={_createIssued} " +
                     $"lobbyManagerFound={lobby != null} readyIssued={_readyIssued} " +
                     $"canStartDive={lobby?.CanStartDive} diveIssued={_diveIssued} " +
-                    $"buttonCount={Object.FindObjectsByType<TestButtonProp>(FindObjectsSortMode.None).Length}");
+                    $"buttonCount={Object.FindObjectsByType<TestButtonProp>(FindObjectsSortMode.None).Length} " +
+                    $"playerCount={Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None).Length}");
             }
         }
 

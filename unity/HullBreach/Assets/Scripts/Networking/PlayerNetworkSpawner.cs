@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Fusion;
 using Fusion.Sockets;
+using HullBreach.Gameplay;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -23,7 +24,25 @@ namespace HullBreach.Networking
         [SerializeField]
         private NetworkObject _playerPrefab;
 
+        /// <summary>
+        /// Spawning must wait until the Dive scene's content has
+        /// actually loaded -- a player joining the Fusion session
+        /// happens as soon as they hit Create/Join in the Lobby, long
+        /// before Ready/Start Dive, and the Lobby scene has no floor for
+        /// a walking character to stand on.
+        ///
+        /// Detected by the presence of DiveSceneBootstrap rather than
+        /// checking SceneManager.GetActiveScene().name == "Dive": Fusion
+        /// loads Dive additively (see LobbyConnector/LobbyManager) and
+        /// never actually calls SceneManager.SetActiveScene on it, so
+        /// the "active scene" never becomes "Dive" even once its content
+        /// is fully loaded and visible -- a scene-name check here would
+        /// just never fire. DiveSceneBootstrap only ever exists inside
+        /// Dive.unity's own content, so its presence is a direct,
+        /// loading-mode-agnostic signal instead.
+        /// </summary>
         private readonly Dictionary<PlayerRef, NetworkObject> _spawned = new();
+        private readonly HashSet<PlayerRef> _pendingLocalJoin = new();
 
         /// <summary>Read-only view of currently spawned player objects, keyed by PlayerRef.</summary>
         public IReadOnlyDictionary<PlayerRef, NetworkObject> SpawnedPlayers => _spawned;
@@ -41,6 +60,43 @@ namespace HullBreach.Networking
             if (runner.GameMode == GameMode.Shared && player != runner.LocalPlayer)
             {
                 // Shared mode: each client spawns only its own avatar.
+                return;
+            }
+
+            if (Object.FindAnyObjectByType<DiveSceneBootstrap>() != null)
+            {
+                // Joined directly while Dive's content is already loaded
+                // -- e.g. the smoke tests, which don't go through a
+                // Lobby at all. Spawn immediately.
+                SpawnFor(runner, player);
+            }
+            else
+            {
+                // Still in Lobby (or wherever) -- remember this player
+                // and spawn once OnSceneLoadDone reports Dive's content
+                // has actually arrived.
+                _pendingLocalJoin.Add(player);
+            }
+        }
+
+        public void OnSceneLoadDone(NetworkRunner runner)
+        {
+            if (_pendingLocalJoin.Count == 0 || Object.FindAnyObjectByType<DiveSceneBootstrap>() == null)
+            {
+                return;
+            }
+
+            foreach (PlayerRef player in _pendingLocalJoin)
+            {
+                SpawnFor(runner, player);
+            }
+            _pendingLocalJoin.Clear();
+        }
+
+        private void SpawnFor(NetworkRunner runner, PlayerRef player)
+        {
+            if (_spawned.ContainsKey(player))
+            {
                 return;
             }
 
@@ -118,7 +174,6 @@ namespace HullBreach.Networking
         public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, System.ReadOnlySpan<byte> data) { }
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
-        public void OnSceneLoadDone(NetworkRunner runner) { }
         public void OnSceneLoadStart(NetworkRunner runner) { }
         public void OnObjectExitAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
         public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
