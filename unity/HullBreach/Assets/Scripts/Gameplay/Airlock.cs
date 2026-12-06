@@ -21,6 +21,7 @@ namespace HullBreach.Gameplay
         [SerializeField] private Transform _doorPanel;
         [SerializeField] private Collider _blockingCollider;
         [SerializeField] private Vector3 _openLocalPosition = new(0f, 3f, 0f);
+        [SerializeField] private bool _allowDirectInteract = true;
 
         public enum State
         {
@@ -29,6 +30,9 @@ namespace HullBreach.Gameplay
         }
 
         [Networked] public State DoorState { get; private set; } = State.Locked;
+
+        /// <summary>Whether this instance can be opened directly by walking up and pressing interact, vs. only via Unlock() being called by puzzle/switch logic. Exposed publicly so test/debug code can tell two Airlock instances apart without relying on GameObject naming (which Instantiate/clone naming can't be relied on for).</summary>
+        public bool AllowDirectInteract => _allowDirectInteract;
 
         private Vector3 _closedLocalPosition;
         private State _lastRendered = State.Locked;
@@ -82,9 +86,9 @@ namespace HullBreach.Gameplay
             DoorState = State.Unlocked;
         }
 
-        public string GetInteractPrompt() => DoorState == State.Locked ? "Open Airlock" : null;
+        public string GetInteractPrompt() => (_allowDirectInteract && DoorState == State.Locked) ? "Open Airlock" : null;
 
-        public bool CanInteract() => DoorState == State.Locked;
+        public bool CanInteract() => _allowDirectInteract && DoorState == State.Locked;
 
         public void Interact(PlayerInteractor interactor)
         {

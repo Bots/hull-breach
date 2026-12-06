@@ -1,0 +1,289 @@
+using Fusion;
+using HullBreach.Gameplay;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace HullBreach.Editor
+{
+    /// <summary>
+    /// MVP_PLAN Phase 2.1/2.2 + 4.2 + 7.2, collapsed into one scaffolder
+    /// so there's an actually-playable MVP loop: Section A (spawn) --
+    /// corridor -- Airlock 1 (plain button) -- Section B (Conflux Vents
+    /// puzzle) -- corridor -- Airlock 2 (puzzle-gated, no direct
+    /// interact) -- Section C (ExtractionZone).
+    ///
+    /// Primitives only, deliberately not pretty -- real level-layout
+    /// design (hand-placed ProBuilder geometry) was always meant to be
+    /// Editor-only work, not something this scaffolder replaces long
+    /// term. This exists to prove the LOOP (walk, comms degrade, solve,
+    /// gate opens, extract) actually works end to end; the user said
+    /// "get an MVP working", so geometry correctness/taste took a back
+    /// seat to the loop being real and testable right now.
+    ///
+    /// Corridors are 28m long -- comms clarity (DefaultClearRadius=8,
+    /// DefaultSilentRadius=20) genuinely falls to zero crossing one of
+    /// them, so the comms-degradation pitch is actually demonstrated by
+    /// the layout, not just implemented in code nobody's distance ever
+    /// triggers.
+    ///
+    /// Replaces DiveSceneScaffolder's old single-room Phase 1.6/2.3
+    /// example entirely -- that was explicitly throwaway scaffolding
+    /// ("purely so those scripts have something real to compile/wire
+    /// against ahead of the actual hand-built layout").
+    /// </summary>
+    public static class ShipLayoutScaffolder
+    {
+        private const string GatedAirlockPrefabPath = "Assets/Prefabs/GatedAirlock.prefab";
+        private const string PuzzleRoomPrefabPath = "Assets/Prefabs/ConfluxVentsRoom.prefab";
+
+        // Section centers along Z. Corridor length is the gap between
+        // a section's near wall and the next section's far wall.
+        private const float SectionHalfDepth = 6f;
+        private const float CorridorLength = 28f;
+        private const float SectionAZ = 0f;
+        private const float SectionBZ = SectionAZ + SectionHalfDepth + CorridorLength + SectionHalfDepth;
+        private const float SectionCZ = SectionBZ + SectionHalfDepth + CorridorLength + SectionHalfDepth;
+
+        [MenuItem("Tools/Hull Breach/Create MVP Ship Layout")]
+        public static void CreateMvpShipLayout()
+        {
+            NetworkObject airlock1Prefab = CreateAirlockPrefab("Airlock", AirlockPrefabPath, allowDirectInteract: true);
+            NetworkObject airlock2Prefab = CreateAirlockPrefab("GatedAirlock", GatedAirlockPrefabPath, allowDirectInteract: false);
+            NetworkObject puzzleRoomPrefab = CreatePuzzleRoomPrefab();
+            NetworkObject buttonPrefab = CreateTestButtonPrefab();
+
+            WireDiveScene(buttonPrefab, airlock1Prefab, airlock2Prefab, puzzleRoomPrefab);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("ShipLayoutScaffolder: MVP ship layout done.");
+        }
+
+        // --- Reused from the old DiveSceneScaffolder (same prefab, same path -- this scaffolder supersedes it) ---
+        private const string TestButtonPrefabPath = "Assets/Prefabs/TestButtonProp.prefab";
+        private const string AirlockPrefabPath = "Assets/Prefabs/Airlock.prefab";
+
+        private static NetworkObject CreateTestButtonPrefab()
+        {
+            NetworkObject existing = AssetDatabase.LoadAssetAtPath<NetworkObject>(TestButtonPrefabPath);
+            if (existing != null)
+            {
+                return existing; // DiveSceneScaffolder already built this one; DiveSmokeTestRunner still checks for it, so keep spawning it rather than remove.
+            }
+
+            GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            root.name = "TestButtonProp";
+            root.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
+            Renderer renderer = root.GetComponent<Renderer>();
+            renderer.sharedMaterial = MakeMaterial(Color.red);
+            root.AddComponent<NetworkObject>();
+            TestButtonProp prop = root.AddComponent<TestButtonProp>();
+            var so = new SerializedObject(prop);
+            so.FindProperty("_renderer").objectReferenceValue = renderer;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            System.IO.Directory.CreateDirectory("Assets/Prefabs");
+            PrefabUtility.SaveAsPrefabAsset(root, TestButtonPrefabPath);
+            Object.DestroyImmediate(root);
+            return AssetDatabase.LoadAssetAtPath<NetworkObject>(TestButtonPrefabPath);
+        }
+
+        private static NetworkObject CreateAirlockPrefab(string name, string path, bool allowDirectInteract)
+        {
+            GameObject root = new(name);
+
+            GameObject doorPanel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            doorPanel.name = "DoorPanel";
+            doorPanel.transform.SetParent(root.transform, false);
+            doorPanel.transform.localScale = new Vector3(4f, 3f, 0.3f);
+            doorPanel.GetComponent<Renderer>().sharedMaterial = MakeMaterial(allowDirectInteract ? new Color(0.9f, 0.6f, 0.1f) : new Color(0.6f, 0.1f, 0.6f));
+            BoxCollider blockingCollider = doorPanel.GetComponent<BoxCollider>();
+
+            root.AddComponent<NetworkObject>();
+            Airlock airlock = root.AddComponent<Airlock>();
+
+            var so = new SerializedObject(airlock);
+            so.FindProperty("_doorPanel").objectReferenceValue = doorPanel.transform;
+            so.FindProperty("_blockingCollider").objectReferenceValue = blockingCollider;
+            so.FindProperty("_openLocalPosition").vector3Value = new Vector3(0f, 3f, 0f);
+            so.FindProperty("_allowDirectInteract").boolValue = allowDirectInteract;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            System.IO.Directory.CreateDirectory("Assets/Prefabs");
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return AssetDatabase.LoadAssetAtPath<NetworkObject>(path);
+        }
+
+        private static NetworkObject CreatePuzzleRoomPrefab()
+        {
+            GameObject root = new("ConfluxVentsRoom");
+            root.AddComponent<NetworkObject>();
+            ConfluxVentsPuzzle puzzle = root.AddComponent<ConfluxVentsPuzzle>();
+
+            GameObject console = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            console.name = "Console";
+            console.transform.SetParent(root.transform, false);
+            console.transform.localPosition = new Vector3(0f, 0.5f, 2f);
+            console.transform.localScale = new Vector3(1.2f, 1f, 0.6f);
+            console.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.1f, 0.4f, 0.9f));
+
+            NetworkObject[] leverObjs = new NetworkObject[0]; // levers are plain children, not separate NetworkObjects -- see VentLever's own doc comment.
+            for (int i = 0; i < 3; i++)
+            {
+                GameObject lever = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                lever.name = $"VentLever_{i}";
+                lever.transform.SetParent(root.transform, false);
+                lever.transform.localPosition = new Vector3(-2f + i * 2f, 0.75f, -2f);
+                lever.transform.localScale = new Vector3(0.3f, 0.75f, 0.3f);
+                Renderer leverRenderer = lever.GetComponent<Renderer>();
+                leverRenderer.sharedMaterial = MakeMaterial(Color.gray);
+
+                VentLever leverScript = lever.AddComponent<VentLever>();
+                var leverSo = new SerializedObject(leverScript);
+                leverSo.FindProperty("_leverIndex").intValue = i;
+                leverSo.FindProperty("_renderer").objectReferenceValue = leverRenderer;
+                leverSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            var puzzleSo = new SerializedObject(puzzle);
+            puzzleSo.FindProperty("_consoleAnchor").objectReferenceValue = console.transform;
+            puzzleSo.ApplyModifiedPropertiesWithoutUndo();
+
+            System.IO.Directory.CreateDirectory("Assets/Prefabs");
+            PrefabUtility.SaveAsPrefabAsset(root, PuzzleRoomPrefabPath);
+            Object.DestroyImmediate(root);
+            return AssetDatabase.LoadAssetAtPath<NetworkObject>(PuzzleRoomPrefabPath);
+        }
+
+        private static Material MakeMaterial(Color color)
+        {
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Standard")
+                ?? Shader.Find("Legacy Shaders/Diffuse"));
+            material.color = color;
+            return material;
+        }
+
+        private static void WireDiveScene(NetworkObject buttonPrefab, NetworkObject airlock1Prefab, NetworkObject airlock2Prefab, NetworkObject puzzleRoomPrefab)
+        {
+            var scene = EditorSceneManager.OpenScene("Assets/Scenes/Dive.unity");
+
+            // Re-load by path AFTER the scene switch -- OpenScene can
+            // fake-null references from before it (same reasoning as
+            // every other scaffolder here).
+            buttonPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(TestButtonPrefabPath);
+            airlock1Prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(AirlockPrefabPath);
+            airlock2Prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(GatedAirlockPrefabPath);
+            puzzleRoomPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(PuzzleRoomPrefabPath);
+
+            foreach (string staleName in new[] { "TestRoom", "DiveSceneBootstrap", "ShipLayout" })
+            {
+                GameObject existing = GameObject.Find(staleName);
+                if (existing != null)
+                {
+                    Object.DestroyImmediate(existing);
+                }
+            }
+
+            GameObject root = new("ShipLayout");
+
+            BuildSectionRoom(root.transform, "SectionA_Spawn", SectionAZ);
+            BuildCorridor(root.transform, "Corridor_AB", (SectionAZ + SectionBZ) / 2f, CorridorLength);
+            BuildSectionRoom(root.transform, "SectionB_Puzzle", SectionBZ);
+            BuildCorridor(root.transform, "Corridor_BC", (SectionBZ + SectionCZ) / 2f, CorridorLength);
+            BuildSectionRoom(root.transform, "SectionC_Extraction", SectionCZ);
+
+            BuildCommsZone(root.transform, "CommsZone_A", "A", new Vector3(0f, 1f, SectionAZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_B", "B", new Vector3(0f, 1f, SectionBZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_C", "C", new Vector3(0f, 1f, SectionCZ), new Vector3(10f, 3f, SectionHalfDepth * 2f));
+
+            GameObject extractionZoneGo = new("ExtractionZone");
+            extractionZoneGo.transform.SetParent(root.transform, false);
+            extractionZoneGo.transform.localPosition = new Vector3(0f, 1f, SectionCZ);
+            BoxCollider extractionCollider = extractionZoneGo.AddComponent<BoxCollider>();
+            extractionCollider.size = new Vector3(8f, 3f, 8f);
+            extractionCollider.isTrigger = true;
+            extractionZoneGo.AddComponent<ExtractionZone>();
+
+            float airlock1Z = SectionAZ + SectionHalfDepth + 0.5f;
+            float airlock2Z = SectionBZ + SectionHalfDepth + 0.5f;
+
+            GameObject bootstrapGo = new("DiveSceneBootstrap");
+            DiveSceneBootstrap bootstrap = bootstrapGo.AddComponent<DiveSceneBootstrap>();
+            var so = new SerializedObject(bootstrap);
+            so.FindProperty("_testButtonPrefab").objectReferenceValue = buttonPrefab;
+            so.FindProperty("_testButtonSpawnPosition").vector3Value = new Vector3(2f, 1f, SectionAZ);
+            so.FindProperty("_airlockPrefab").objectReferenceValue = airlock1Prefab;
+            so.FindProperty("_airlockSpawnPosition").vector3Value = new Vector3(0f, 1.5f, airlock1Z);
+            so.FindProperty("_gatedAirlockPrefab").objectReferenceValue = airlock2Prefab;
+            so.FindProperty("_gatedAirlockSpawnPosition").vector3Value = new Vector3(0f, 1.5f, airlock2Z);
+            so.FindProperty("_puzzleRoomPrefab").objectReferenceValue = puzzleRoomPrefab;
+            so.FindProperty("_puzzleRoomSpawnPosition").vector3Value = new Vector3(0f, 0f, SectionBZ);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("ShipLayoutScaffolder: wired ShipLayout + DiveSceneBootstrap into Dive.unity " +
+                $"(button={(buttonPrefab == null ? "NULL" : "ok")}, airlock1={(airlock1Prefab == null ? "NULL" : "ok")}, " +
+                $"airlock2={(airlock2Prefab == null ? "NULL" : "ok")}, puzzle={(puzzleRoomPrefab == null ? "NULL" : "ok")}).");
+        }
+
+        private static void BuildSectionRoom(Transform parent, string name, float centerZ)
+        {
+            GameObject section = new(name);
+            section.transform.SetParent(parent, false);
+
+            BuildFloor(section.transform, new Vector3(0f, -0.5f, centerZ), new Vector3(10f, 1f, SectionHalfDepth * 2f));
+            BuildWall(section.transform, $"{name}_North", new Vector3(0f, 1.5f, centerZ + SectionHalfDepth), new Vector3(10f, 3f, 0.3f));
+            BuildWall(section.transform, $"{name}_South", new Vector3(0f, 1.5f, centerZ - SectionHalfDepth), new Vector3(10f, 3f, 0.3f));
+            BuildWall(section.transform, $"{name}_East", new Vector3(5f, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f));
+            BuildWall(section.transform, $"{name}_West", new Vector3(-5f, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f));
+        }
+
+        private static void BuildCorridor(Transform parent, string name, float centerZ, float length)
+        {
+            GameObject corridor = new(name);
+            corridor.transform.SetParent(parent, false);
+
+            BuildFloor(corridor.transform, new Vector3(0f, -0.5f, centerZ), new Vector3(3f, 1f, length));
+            BuildWall(corridor.transform, $"{name}_East", new Vector3(1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length));
+            BuildWall(corridor.transform, $"{name}_West", new Vector3(-1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length));
+        }
+
+        private static void BuildCommsZone(Transform parent, string name, string sectionId, Vector3 position, Vector3 scale)
+        {
+            GameObject zone = new(name);
+            zone.transform.SetParent(parent, false);
+            zone.transform.localPosition = position;
+
+            BoxCollider collider = zone.AddComponent<BoxCollider>();
+            collider.size = scale;
+            collider.isTrigger = true;
+
+            CommsZone commsZone = zone.AddComponent<CommsZone>();
+            var so = new SerializedObject(commsZone);
+            so.FindProperty("_sectionId").stringValue = sectionId;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BuildFloor(Transform parent, Vector3 position, Vector3 scale)
+        {
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.name = "Floor";
+            floor.transform.SetParent(parent, false);
+            floor.transform.localPosition = position;
+            floor.transform.localScale = scale;
+        }
+
+        private static void BuildWall(Transform parent, string name, Vector3 position, Vector3 scale)
+        {
+            GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.name = name;
+            wall.transform.SetParent(parent, false);
+            wall.transform.localPosition = position;
+            wall.transform.localScale = scale;
+        }
+    }
+}

@@ -177,4 +177,5 @@ MonoBehaviour:
   _doorPanel: {fileID: 2692992481631072543}
   _blockingCollider: {fileID: 3956375169421288331}
   _openLocalPosition: {x: 0, y: 3, z: 0}
+  _allowDirectInteract: 1
   _DoorState: 0
