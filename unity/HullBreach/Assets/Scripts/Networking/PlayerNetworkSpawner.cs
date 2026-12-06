@@ -153,6 +153,7 @@ namespace HullBreach.Networking
                 data.Buttons.Set(InputButton.Sprint, kb[Key.LeftShift].isPressed);
                 data.Buttons.Set(InputButton.Crouch, kb[Key.LeftCtrl].isPressed);
                 data.Buttons.Set(InputButton.Jump, kb[Key.Space].isPressed);
+                data.Buttons.Set(InputButton.UseItem, kb[Key.Q].isPressed);
             }
 
             if (mouse != null)

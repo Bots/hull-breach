@@ -8,6 +8,7 @@ namespace HullBreach.Networking
         Sprint,
         Crouch,
         Jump,
+        UseItem,
     }
 
     /// <summary>

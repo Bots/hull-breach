@@ -5,9 +5,10 @@ using UnityEngine;
 namespace HullBreach.Editor
 {
     /// <summary>
-    /// MVP_PLAN Phase 3.2/3.7 verification. ClarityCalculator is pure
-    /// math with no engine dependencies beyond Vector3, so this doesn't
-    /// need Play Mode/a scene at all -- just run it and read the result.
+    /// MVP_PLAN Phase 3.2/3.6/3.7 verification. ClarityCalculator is
+    /// pure math with no engine dependencies beyond Vector3, so this
+    /// doesn't need Play Mode/a scene at all -- just run it and read
+    /// the result.
     ///
     /// (Originally attempted as a proper Unity Test Runner EditMode
     /// suite instead of this -- reverted: making a test asmdef see
@@ -31,57 +32,70 @@ namespace HullBreach.Editor
             int failures = 0;
 
             failures += Check("Within clear radius -> full clarity",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(5f, 0f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(5f, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 1f);
 
             failures += Check("Exactly at clear radius -> full clarity",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(ClearR, 0f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(ClearR, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 1f);
 
             failures += Check("Beyond silent radius -> zero clarity",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(SilentR + 10f, 0f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(SilentR + 10f, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 0f);
 
             failures += Check("Exactly at silent radius -> zero clarity",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(SilentR, 0f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(SilentR, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 0f);
 
             float midpoint = ClearR + (SilentR - ClearR) / 2f;
             failures += Check("Midway between radii -> half clarity",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(midpoint, 0f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(midpoint, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 0.5f);
 
             failures += Check("1/4 of the way -> 0.75 clarity",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(11f, 0f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(11f, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 0.75f);
 
             failures += Check("3/4 of the way -> 0.25 clarity",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(17f, 0f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(17f, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 0.25f);
 
             failures += Check("One interference zone at clear range -> 1 - penalty",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(1f, 0f, 0f), 1, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(1f, 0f, 0f), 1, false, ClearR, SilentR, ZonePenalty),
                 1f - ZonePenalty);
 
             failures += Check("Two interference zones stack additively",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(1f, 0f, 0f), 2, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(1f, 0f, 0f), 2, false, ClearR, SilentR, ZonePenalty),
                 1f - 2 * ZonePenalty);
 
             failures += Check("Interference penalty never goes below zero (4 zones)",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(1f, 0f, 0f), 4, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(1f, 0f, 0f), 4, false, ClearR, SilentR, ZonePenalty),
                 0f);
 
             failures += Check("Zone penalty applies on top of distance falloff, not instead of",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(midpoint, 0f, 0f), 1, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(midpoint, 0f, 0f), 1, false, ClearR, SilentR, ZonePenalty),
                 0.5f - ZonePenalty);
 
             Vector3 samePos = new(3f, 1f, -2f);
             failures += Check("Speaker and listener at same position -> full clarity",
-                ClarityCalculator.GetClarity(samePos, samePos, 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(samePos, samePos, 0, false, ClearR, SilentR, ZonePenalty),
                 1f);
 
             failures += Check("Distance computed in full 3D, not just horizontal plane",
-                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(0f, SilentR + 5f, 0f), 0, ClearR, SilentR, ZonePenalty),
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(0f, SilentR + 5f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
+                0f);
+
+            // Phase 3.6 (relay beacon override) cases.
+            failures += Check("Override forces full clarity even far beyond silent radius",
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(SilentR + 50f, 0f, 0f), 0, true, ClearR, SilentR, ZonePenalty),
+                1f);
+
+            failures += Check("Override wins even with interference zones also active",
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(SilentR + 50f, 0f, 0f), 4, true, ClearR, SilentR, ZonePenalty),
+                1f);
+
+            failures += Check("No override + no zones at silent range stays zero (sanity against the override cases above)",
+                ClarityCalculator.GetClarity(Vector3.zero, new Vector3(SilentR + 50f, 0f, 0f), 0, false, ClearR, SilentR, ZonePenalty),
                 0f);
 
             failures += CheckExact("Default clear radius matches Phase 3.1 design doc (8)",
@@ -93,7 +107,7 @@ namespace HullBreach.Editor
 
             if (failures == 0)
             {
-                Debug.Log("[CLARITY CALCULATOR VERIFY] PASS -- all 15 checks passed.");
+                Debug.Log("[CLARITY CALCULATOR VERIFY] PASS -- all 18 checks passed.");
             }
             else
             {
