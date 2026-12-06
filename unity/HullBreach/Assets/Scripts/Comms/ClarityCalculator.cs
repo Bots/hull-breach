@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace HullBreach.Comms
@@ -17,6 +16,10 @@ namespace HullBreach.Comms
     ///   each interference zone the LISTENER stands in subtracts a flat
     ///   penalty from clarity, independent of distance, after the
     ///   distance falloff above -- stacks additively across zones.
+    ///   if the LISTENER is standing in an active ClarityOverrideZone
+    ///   (Phase 3.6's relay beacon), clarity is forced back to 1.0,
+    ///   overriding both distance falloff and interference penalties --
+    ///   that's the beacon's whole point.
     /// Result is always clamped to [0, 1].
     /// </summary>
     public static class ClarityCalculator
@@ -29,10 +32,16 @@ namespace HullBreach.Comms
             Vector3 speakerPos,
             Vector3 listenerPos,
             int listenerActiveZoneCount,
+            bool listenerOverridden = false,
             float clearRadius = DefaultClearRadius,
             float silentRadius = DefaultSilentRadius,
             float perZonePenalty = DefaultZonePenalty)
         {
+            if (listenerOverridden)
+            {
+                return 1f;
+            }
+
             float distance = Vector3.Distance(speakerPos, listenerPos);
             float clarity = DistanceFalloff(distance, clearRadius, silentRadius);
 
@@ -44,17 +53,18 @@ namespace HullBreach.Comms
             return Mathf.Clamp01(clarity);
         }
 
-        /// <summary>Overload taking the listener's actual zones, for call sites that already have the list (e.g. CommsZone/InterferenceZone tracking) rather than a precomputed count.</summary>
+        /// <summary>Overload taking the listener's actual zones and GameObject, for call sites that already have the GameObject (e.g. Phase 3.4's per-listener voice drive) rather than a precomputed count/flag.</summary>
         public static float GetClarity(
             Vector3 speakerPos,
             Vector3 listenerPos,
-            IReadOnlyCollection<InterferenceZone> listenerActiveZones,
+            GameObject listenerRoot,
             float clearRadius = DefaultClearRadius,
             float silentRadius = DefaultSilentRadius,
             float perZonePenalty = DefaultZonePenalty)
         {
-            int count = listenerActiveZones?.Count ?? 0;
-            return GetClarity(speakerPos, listenerPos, count, clearRadius, silentRadius, perZonePenalty);
+            int zoneCount = InterferenceZone.ActiveZoneCountFor(listenerRoot);
+            bool overridden = ClarityOverrideZone.IsOverridden(listenerRoot);
+            return GetClarity(speakerPos, listenerPos, zoneCount, overridden, clearRadius, silentRadius, perZonePenalty);
         }
 
         private static float DistanceFalloff(float distance, float clearRadius, float silentRadius)
