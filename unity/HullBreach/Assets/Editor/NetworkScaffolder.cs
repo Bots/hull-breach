@@ -24,12 +24,14 @@ namespace HullBreach.Editor
         [MenuItem("Tools/Hull Breach/Create Network Prefabs + Wire Bootstrap")]
         public static void CreateNetworkPrefabsAndWireBootstrap()
         {
-            NetworkObject playerPrefab = CreatePlayerPrefab();
-            NetworkRunner runnerPrefab = CreateRunnerPrefab(playerPrefab);
-            WireBootstrapScene(runnerPrefab);
+            NetworkObject relayBeaconPrefab = CreateRelayBeaconPrefab();
+            NetworkObject playerPrefab = CreatePlayerPrefab(relayBeaconPrefab);
+            CreateRunnerPrefab(playerPrefab);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("NetworkScaffolder: done.");
+            Debug.Log("NetworkScaffolder: done. (Bootstrap.unity's wiring is BootstrapSceneFixer's " +
+                "job now, not this method's -- see its doc comment for why re-adding FusionBootstrap " +
+                "here would silently reintroduce the blue-screen bug it fixed.)");
         }
 
         private const string LobbyManagerPrefabPath = "Assets/Prefabs/LobbyManagerSingleton.prefab";
@@ -105,7 +107,7 @@ namespace HullBreach.Editor
             Debug.Log($"NetworkScaffolder: wired LobbyConnector + LobbyDebugUI into Lobby.unity (runnerPrefab={(runnerPrefab == null ? "NULL" : "ok")}, lobbyManagerPrefab={(lobbyManagerPrefab == null ? "NULL" : "ok")}).");
         }
 
-        private static NetworkObject CreatePlayerPrefab()
+        private static NetworkObject CreatePlayerPrefab(NetworkObject relayBeaconPrefab)
         {
             GameObject root = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             root.name = "NetworkPlayer";
@@ -131,6 +133,7 @@ namespace HullBreach.Editor
             PlayerInteractor interactor = root.AddComponent<PlayerInteractor>();
             root.AddComponent<Inventory>();
             root.AddComponent<HullBreach.Gameplay.PlayerSectionTracker>();
+            PlayerItemUser itemUser = root.AddComponent<PlayerItemUser>();
 
             // Wire the serialized private fields via SerializedObject
             // (these are [SerializeField] private, not public setters --
@@ -143,6 +146,10 @@ namespace HullBreach.Editor
             var interactorSo = new SerializedObject(interactor);
             interactorSo.FindProperty("_eyeCamera").objectReferenceValue = cam;
             interactorSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var itemUserSo = new SerializedObject(itemUser);
+            itemUserSo.FindProperty("_relayBeaconPrefab").objectReferenceValue = relayBeaconPrefab;
+            itemUserSo.ApplyModifiedPropertiesWithoutUndo();
 
             System.IO.Directory.CreateDirectory("Assets/Prefabs");
             PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
@@ -173,27 +180,33 @@ namespace HullBreach.Editor
             return savedPrefab;
         }
 
-        private static void WireBootstrapScene(NetworkRunner runnerPrefab)
+        private const string RelayBeaconPrefabPath = "Assets/Prefabs/RelayBeacon.prefab";
+
+        private static NetworkObject CreateRelayBeaconPrefab()
         {
-            var scene = EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap.unity");
+            GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            root.name = "RelayBeacon";
+            root.transform.localScale = new Vector3(0.4f, 0.3f, 0.4f);
 
-            GameObject existing = GameObject.Find("FusionBootstrap");
-            if (existing != null)
-            {
-                Object.DestroyImmediate(existing);
-            }
+            SphereCollider overrideCollider = root.AddComponent<SphereCollider>();
+            overrideCollider.isTrigger = true;
+            overrideCollider.radius = 8f; // matches ClarityCalculator.DefaultClearRadius -- "restores clarity to full within its radius" reads most naturally as "as good as standing next to the speaker".
 
-            GameObject bootstrapGo = new("FusionBootstrap");
-            FusionBootstrap bootstrap = bootstrapGo.AddComponent<FusionBootstrap>();
-            bootstrap.RunnerPrefab = runnerPrefab;
-            bootstrap.StartMode = FusionBootstrap.StartModes.Automatic;
-            bootstrap.AutoStartAs = GameMode.Shared;
-            bootstrap.AutoClients = 2; // Multi-peer + Shared mode: AutoClients IS the total peer count here (no separate "host" peer exists in Shared mode), so 2 = both smoke-test peers.
-            bootstrap.DefaultRoomName = "HullBreach-SmokeTest";
+            root.AddComponent<NetworkObject>();
+            root.AddComponent<HullBreach.Comms.ClarityOverrideZone>();
+            HullBreach.Gameplay.RelayBeacon beacon = root.AddComponent<HullBreach.Gameplay.RelayBeacon>();
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            Debug.Log("NetworkScaffolder: wired FusionBootstrap into Bootstrap.unity.");
+            var so = new SerializedObject(beacon);
+            so.FindProperty("_overrideCollider").objectReferenceValue = overrideCollider;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            System.IO.Directory.CreateDirectory("Assets/Prefabs");
+            PrefabUtility.SaveAsPrefabAsset(root, RelayBeaconPrefabPath);
+            Object.DestroyImmediate(root);
+
+            NetworkObject savedPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(RelayBeaconPrefabPath);
+            Debug.Log($"NetworkScaffolder: wrote {RelayBeaconPrefabPath}.");
+            return savedPrefab;
         }
     }
 }
