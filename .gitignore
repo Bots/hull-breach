@@ -21,3 +21,4 @@ Thumbs.db
 # already, these source archives are just redundant local scratch. See
 # docs/PHOTON_SETUP.md for where to re-download them.
 /sdks/
+.commitmsg.txt

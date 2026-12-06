@@ -53,6 +53,20 @@ namespace HullBreach.Player
             }
         }
 
+        public override void Spawned()
+        {
+            // MVP has no pickup/crafting flow for the relay beacon yet
+            // (that's later scope) -- give every player one at spawn so
+            // Phase 3.6/3.7 is actually testable now. Written directly
+            // rather than via Rpc_RequestAdd since this is the
+            // authority initializing its own networked state at spawn
+            // time, not a client asking permission.
+            if (HasStateAuthority && Slots[0] == ItemId.None)
+            {
+                Slots.Set(0, ItemId.RelayBeacon);
+            }
+        }
+
         /// <summary>True if there is room for at least one more item.</summary>
         public bool HasFreeSlot()
         {

@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 4618758959961695533}
   - component: {fileID: 4848022299153520310}
   - component: {fileID: 2766989416965377826}
+  - component: {fileID: 3970212835391802059}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -142,6 +143,7 @@ MonoBehaviour:
   - {fileID: 4618758959961695533}
   - {fileID: 4848022299153520310}
   - {fileID: 2766989416965377826}
+  - {fileID: 3970212835391802059}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &4865641444644479195
 MonoBehaviour:
@@ -251,6 +253,20 @@ MonoBehaviour:
     _length: 0
     _data:
       Data: 0000000000000000000000000000000000000000000000000000000000000000
+--- !u!114 &3970212835391802059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1143581898512384460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f06d7097fecd7949daa6c393606fe64c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _relayBeaconPrefab: {fileID: 3068079446617873389, guid: a6e60550725d6c0f783674e915a18337, type: 3}
+  _placeDistance: 1.5
 --- !u!1 &6170365474635718433
 GameObject:
   m_ObjectHideFlags: 0
