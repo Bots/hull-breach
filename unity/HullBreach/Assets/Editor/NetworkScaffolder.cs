@@ -1,6 +1,8 @@
 using Fusion;
 using HullBreach.Networking;
 using HullBreach.Player;
+using Photon.Voice.Fusion;
+using Photon.Voice.Unity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -134,6 +136,22 @@ namespace HullBreach.Editor
             root.AddComponent<Inventory>();
             root.AddComponent<HullBreach.Gameplay.PlayerSectionTracker>();
             PlayerItemUser itemUser = root.AddComponent<PlayerItemUser>();
+            root.AddComponent<VoiceNetworkObject>();
+
+            // Phase 3.4: Speaker lives as a CHILD of the player's own
+            // NetworkObject, not a separate prefab -- VoiceNetworkObject.
+            // SetupSpeaker() checks GetComponentsInChildren<Speaker>()
+            // before falling back to FusionVoiceClient.SpeakerPrefab, so
+            // this is both simpler to wire AND means VoiceClarityDriver
+            // can read transform.position directly as the remote
+            // speaker's position without any extra lookup.
+            GameObject voiceSpeakerGo = new("VoiceSpeaker");
+            voiceSpeakerGo.transform.SetParent(root.transform, false);
+            AudioSource speakerAudioSource = voiceSpeakerGo.AddComponent<AudioSource>();
+            speakerAudioSource.spatialBlend = 1f; // 3D positional -- clarity-driven distortion should still feel like it's coming from the speaking player.
+            voiceSpeakerGo.AddComponent<Speaker>();
+            voiceSpeakerGo.AddComponent<HullBreach.Comms.VoiceDistortionFilter>();
+            voiceSpeakerGo.AddComponent<HullBreach.Comms.VoiceClarityDriver>();
 
             // Wire the serialized private fields via SerializedObject
             // (these are [SerializeField] private, not public setters --
@@ -170,6 +188,24 @@ namespace HullBreach.Editor
             var so = new SerializedObject(spawner);
             so.FindProperty("_playerPrefab").objectReferenceValue = playerPrefab;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Phase 3.3/3.4: mic input (Recorder) is one physical device
+            // per client regardless of which NetworkObject is "yours",
+            // so it lives on the Runner (matches Photon's own
+            // RunnerAndVoice.prefab Fusion demo) rather than on each
+            // player prefab -- FusionVoiceClient.PrimaryRecorder is how
+            // VoiceNetworkObject.SetupRecorder() finds it for whichever
+            // player object the local client ends up owning.
+            GameObject recorderGo = new("Recorder");
+            recorderGo.transform.SetParent(root.transform, false);
+            Recorder recorder = recorderGo.AddComponent<Recorder>();
+            recorder.TransmitEnabled = true;
+            recorder.RecordingEnabled = true;
+
+            FusionVoiceClient voiceClient = root.AddComponent<FusionVoiceClient>();
+            voiceClient.PrimaryRecorder = recorder;
+            voiceClient.AutoConnectAndJoin = true;
+            // UseFusionAppSettings/UseFusionAuthValues default true already.
 
             System.IO.Directory.CreateDirectory("Assets/Prefabs");
             PrefabUtility.SaveAsPrefabAsset(root, RunnerPrefabPath);
