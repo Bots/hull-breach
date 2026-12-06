@@ -1,0 +1,51 @@
+using HullBreach.Player;
+using UnityEngine;
+
+namespace HullBreach.Comms
+{
+    /// <summary>
+    /// MVP_PLAN Phase 3.4. Lives on the same GameObject as a remote
+    /// player's Photon Voice Speaker (a child of that player's own
+    /// NetworkObject, per VoiceNetworkObject.SetupSpeaker() -- it checks
+    /// children for an existing Speaker before falling back to
+    /// instantiating SpeakerPrefab, so this component's GameObject IS
+    /// the remote player). Every frame, computes clarity between the
+    /// LOCAL listener (PlayerController.Local) and this remote speaker
+    /// (its own transform, i.e. the remote player's position) through
+    /// ClarityCalculator, and feeds the result to the sibling
+    /// VoiceDistortionFilter.
+    ///
+    /// Deliberately a plain MonoBehaviour, not a NetworkBehaviour --
+    /// Speaker/VoiceDistortionFilter aren't networked state, they're a
+    /// purely local rendering concern (every client computes its own
+    /// clarity toward every remote speaker independently, exactly like
+    /// Unity's own 3D audio spatialization already does under the hood).
+    /// </summary>
+    [RequireComponent(typeof(VoiceDistortionFilter))]
+    public class VoiceClarityDriver : MonoBehaviour
+    {
+        private VoiceDistortionFilter _filter;
+
+        private void Awake()
+        {
+            _filter = GetComponent<VoiceDistortionFilter>();
+        }
+
+        private void Update()
+        {
+            if (PlayerController.Local == null)
+            {
+                return;
+            }
+
+            // This component's own transform IS the remote speaker's
+            // position -- it lives as a child of the remote player's
+            // NetworkObject, so transform.position already tracks it
+            // via normal Transform parenting, no lookup needed.
+            Vector3 listenerPos = PlayerController.Local.transform.position;
+            Vector3 speakerPos = transform.position;
+
+            _filter.Clarity = ClarityCalculator.GetClarity(speakerPos, listenerPos, PlayerController.Local.gameObject);
+        }
+    }
+}

@@ -44,6 +44,16 @@ namespace HullBreach.Player
         /// <summary>True while sprinting -- Phase 5's AI noise detection will want to read this.</summary>
         public bool IsSprinting { get; private set; }
 
+        /// <summary>
+        /// The locally-owned player's PlayerController, or null before
+        /// spawn/after despawn. Phase 3.4's VoiceClarityDriver needs this
+        /// to know "how far is the listener" for every remote Speaker --
+        /// there's exactly one local player per client, so a static
+        /// reference is simpler and safer than a scene-wide FindObject
+        /// search every frame per remote voice.
+        /// </summary>
+        public static PlayerController Local { get; private set; }
+
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
@@ -57,6 +67,19 @@ namespace HullBreach.Player
                 // remote copies on this client should not be rendering
                 // from another player's eyes.
                 _cameraPivot.gameObject.SetActive(HasInputAuthority);
+            }
+
+            if (HasInputAuthority)
+            {
+                Local = this;
+            }
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (Local == this)
+            {
+                Local = null;
             }
         }
 
