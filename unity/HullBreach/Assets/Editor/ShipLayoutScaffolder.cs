@@ -242,14 +242,60 @@ namespace HullBreach.Editor
             BuildWall(section.transform, $"{name}_West", new Vector3(-5f, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f));
         }
 
+        private const string KenneyCorridorPath = "Assets/Art/Kenney_SpaceKit/Models/corridor.fbx";
+        private const string KenneyCorridorEndPath = "Assets/Art/Kenney_SpaceKit/Models/corridor_end.fbx";
+
         private static void BuildCorridor(Transform parent, string name, float centerZ, float length)
         {
             GameObject corridor = new(name);
             corridor.transform.SetParent(parent, false);
 
-            BuildFloor(corridor.transform, new Vector3(0f, -0.5f, centerZ), new Vector3(3f, 1f, length));
-            BuildWall(corridor.transform, $"{name}_East", new Vector3(1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length));
-            BuildWall(corridor.transform, $"{name}_West", new Vector3(-1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length));
+            // Collision geometry stays EXACTLY as before (same primitives,
+            // same BoxColliders) -- only their renderers are disabled.
+            // Real art goes in as purely visual siblings tiled on top, so
+            // this can never change anything the existing smoke/MVP-loop
+            // tests already verified about player movement/collision.
+            BuildFloor(corridor.transform, new Vector3(0f, -0.5f, centerZ), new Vector3(3f, 1f, length), visible: false);
+            BuildWall(corridor.transform, $"{name}_East", new Vector3(1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length), visible: false);
+            BuildWall(corridor.transform, $"{name}_West", new Vector3(-1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length), visible: false);
+
+            BuildCorridorVisuals(corridor.transform, centerZ, length);
+        }
+
+        /// <summary>
+        /// Tiles Kenney's 1m-grid corridor.fbx pieces along the corridor's
+        /// length, scaled 3x in X/Y to visually fill the existing 3m-wide,
+        /// 3m-tall footprint (the footprint itself was sized for comms-
+        /// clarity distances, not this asset's grid -- stretching the
+        /// mesh is the pragmatic MVP trade-off rather than redesigning
+        /// the layout's dimensions around a specific asset kit's grid).
+        /// Corridor lengths are chosen as whole meters specifically so
+        /// this tiles with no leftover fractional segment.
+        /// </summary>
+        private static void BuildCorridorVisuals(Transform parent, float centerZ, float length)
+        {
+            GameObject tilePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(KenneyCorridorPath);
+            GameObject endPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(KenneyCorridorEndPath);
+            if (tilePrefab == null)
+            {
+                return; // Art pack not present in this checkout -- corridor stays a plain primitive, which is still fully functional.
+            }
+
+            float startZ = centerZ - length / 2f;
+            int segmentCount = Mathf.RoundToInt(length);
+            for (int i = 0; i < segmentCount; i++)
+            {
+                bool isEndSegment = endPrefab != null && (i == 0 || i == segmentCount - 1);
+                GameObject prefabToUse = isEndSegment ? endPrefab : tilePrefab;
+                GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(prefabToUse, parent);
+                tile.name = $"CorridorVisual_{i}";
+                tile.transform.localPosition = new Vector3(0f, -0.5f, startZ + i + 0.5f);
+                tile.transform.localScale = new Vector3(3f, 3f, 1f);
+                if (i == segmentCount - 1 && endPrefab != null)
+                {
+                    tile.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // flip the end cap to face the other direction
+                }
+            }
         }
 
         private static void BuildCommsZone(Transform parent, string name, string sectionId, Vector3 position, Vector3 scale)
@@ -268,22 +314,30 @@ namespace HullBreach.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void BuildFloor(Transform parent, Vector3 position, Vector3 scale)
+        private static void BuildFloor(Transform parent, Vector3 position, Vector3 scale, bool visible = true)
         {
             GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "Floor";
             floor.transform.SetParent(parent, false);
             floor.transform.localPosition = position;
             floor.transform.localScale = scale;
+            if (!visible)
+            {
+                floor.GetComponent<Renderer>().enabled = false;
+            }
         }
 
-        private static void BuildWall(Transform parent, string name, Vector3 position, Vector3 scale)
+        private static void BuildWall(Transform parent, string name, Vector3 position, Vector3 scale, bool visible = true)
         {
             GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = name;
             wall.transform.SetParent(parent, false);
             wall.transform.localPosition = position;
             wall.transform.localScale = scale;
+            if (!visible)
+            {
+                wall.GetComponent<Renderer>().enabled = false;
+            }
         }
     }
 }
