@@ -26,9 +26,42 @@ namespace HullBreach.Comms
     {
         private VoiceDistortionFilter _filter;
 
+        // MVP_PLAN Phase 8.4: lets DiveHud show a single "comms are bad
+        // right now" icon without re-deriving distance/zone math itself
+        // -- it just asks "what's the worst clarity among everyone
+        // currently being tracked." Plain static HashSet, same
+        // local-only reasoning as the class doc comment above: every
+        // client already computes its own clarity per remote speaker,
+        // so this registry is naturally per-client too, no networking
+        // involved.
+        private static readonly System.Collections.Generic.HashSet<VoiceClarityDriver> ActiveDrivers = new();
+
+        public static float GetWorstClarity()
+        {
+            float worst = 1f;
+            foreach (VoiceClarityDriver driver in ActiveDrivers)
+            {
+                if (driver._filter != null && driver._filter.Clarity < worst)
+                {
+                    worst = driver._filter.Clarity;
+                }
+            }
+            return worst;
+        }
+
         private void Awake()
         {
             _filter = GetComponent<VoiceDistortionFilter>();
+        }
+
+        private void OnEnable()
+        {
+            ActiveDrivers.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            ActiveDrivers.Remove(this);
         }
 
         private void Update()
