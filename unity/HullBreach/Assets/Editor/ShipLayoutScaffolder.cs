@@ -282,6 +282,112 @@ namespace HullBreach.Editor
             return AssetDatabase.LoadAssetAtPath<NetworkObject>(DeadMansSwitchRoomPrefabPath);
         }
 
+        /// <summary>
+        /// Two sparse, flickering amber emergency lights per section
+        /// instead of one bright even light -- sells "failing
+        /// power on a derelict ship," not "well-lit game level."
+        /// Short range + modest intensity on purpose: most of the
+        /// 12x12 room should sit in the fog/ambient dark between the
+        /// two pools of light, not be fully lit end to end.
+        /// </summary>
+        private static void BuildEmergencyLighting(Transform parent, float centerZ)
+        {
+            BuildFlickerLight(parent, new Vector3(-SectionHalfWidth + 1.5f, 2.6f, centerZ + SectionHalfDepth - 1.5f));
+            BuildFlickerLight(parent, new Vector3(SectionHalfWidth - 1.5f, 2.6f, centerZ - SectionHalfDepth + 1.5f));
+        }
+
+        private static void BuildFlickerLight(Transform parent, Vector3 position)
+        {
+            GameObject lightGo = new("EmergencyLight");
+            lightGo.transform.SetParent(parent, false);
+            lightGo.transform.localPosition = position;
+
+            Light light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.55f, 0.2f); // amber emergency lighting, not clean white.
+            light.intensity = 1.2f;
+            light.range = 7f;
+            light.shadows = LightShadows.None; // real-time shadows from many small point lights would tank batchmode/low-end perf for a purely cosmetic effect.
+
+            LightFlicker flicker = lightGo.AddComponent<LightFlicker>();
+            var so = new SerializedObject(flicker);
+            so.FindProperty("_light").objectReferenceValue = light;
+            so.FindProperty("_baseIntensity").floatValue = light.intensity;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Slow-drifting dust/debris particles filling each section --
+        /// the single cheapest way to make still air read as "stale,
+        /// unfiltered, abandoned" rather than "empty because nobody
+        /// modeled anything." Unlit default particle material, no
+        /// custom texture needed.
+        /// </summary>
+        private static void BuildDustMotes(Transform parent, float centerZ)
+        {
+            GameObject dustGo = new("DustMotes");
+            dustGo.transform.SetParent(parent, false);
+            dustGo.transform.localPosition = new Vector3(0f, 1.5f, centerZ);
+
+            ParticleSystem ps = dustGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = 8f;
+            main.startSpeed = 0.1f;
+            main.startSize = 0.03f;
+            main.startColor = new Color(0.6f, 0.55f, 0.45f, 0.35f);
+            main.maxParticles = 60;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 4f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(SectionHalfWidth * 2f - 1f, 2.5f, SectionHalfDepth * 2f - 1f);
+
+            var velocityOverLifetime = ps.velocityOverLifetime;
+            velocityOverLifetime.enabled = true;
+            velocityOverLifetime.space = ParticleSystemSimulationSpace.Local;
+            velocityOverLifetime.x = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+            velocityOverLifetime.y = new ParticleSystem.MinMaxCurve(0.01f, 0.05f);
+            velocityOverLifetime.z = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+
+            ParticleSystemRenderer renderer = ps.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = new Material(Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended"));
+        }
+
+        /// <summary>
+        /// Mounts a generated warning-sign texture flush against the
+        /// given wall as a flat double-sided quad (see
+        /// UnlitTransparentDoubleSided.shader -- facing direction on
+        /// these walls is unverified without a live render, so the
+        /// decal shader sidesteps the question by culling nothing).
+        /// </summary>
+        private static void BuildSignage(Transform parent, string texturePath, Vector3 position, float yRotationDegrees)
+        {
+            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            if (texture == null)
+            {
+                return; // generated asset not present in this checkout -- skip, room is still fully functional without it.
+            }
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Signage_" + System.IO.Path.GetFileNameWithoutExtension(texturePath);
+            Object.DestroyImmediate(quad.GetComponent<Collider>()); // decal, not something to collide with.
+            quad.transform.SetParent(parent, false);
+            quad.transform.localPosition = position;
+            quad.transform.localRotation = Quaternion.Euler(0f, yRotationDegrees, 0f);
+
+            const float signAspectRatio = 2720f / 1530f; // native generated resolution.
+            const float signHeight = 0.9f;
+            quad.transform.localScale = new Vector3(signHeight * signAspectRatio, signHeight, 1f);
+
+            Material material = new(Shader.Find(DecalShaderName));
+            material.mainTexture = texture;
+            quad.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
         private static Material MakeMaterial(Color color)
         {
             var material = new Material(Shader.Find("Universal Render Pipeline/Lit")
@@ -319,6 +425,7 @@ namespace HullBreach.Editor
             }
 
             GameObject root = new("ShipLayout");
+            root.AddComponent<DerelictAtmosphere>();
 
             BuildSectionRoom(root.transform, "SectionA_Spawn", SectionAZ);
             BuildCorridor(root.transform, "Corridor_AB", (SectionAZ + SectionBZ) / 2f, CorridorLength);
@@ -350,6 +457,17 @@ namespace HullBreach.Editor
             var alarmSo = new SerializedObject(alarmListener);
             alarmSo.FindProperty("_alarmClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(AlarmClipPath);
             alarmSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // MVP_PLAN Phase 8.4 art pass: generated warning signage.
+            // yRotation picked so the texture reads right-way-round to
+            // a player walking the MVP loop's normal direction (south
+            // to north); UNVERIFIED without a live render -- see
+            // unity-headless-rendering in the project wiki. The decal
+            // shader is double-sided either way, so a wrong guess here
+            // means "readable from the other side first," not invisible.
+            BuildSignage(root.transform, SignAirlockPath, new Vector3(0f, 1.8f, SectionAZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
+            BuildSignage(root.transform, SignCipherLockPath, new Vector3(0f, 1.8f, SectionCZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
+            BuildSignage(root.transform, SignExtractionPath, new Vector3(0f, 1.8f, SectionEZ - SectionHalfDepth + 0.05f), yRotationDegrees: 180f);
 
             // Ambient hum: one global 2D looping source, not per-section
             // 3D placement -- a real derelict ship would want localized
@@ -412,11 +530,19 @@ namespace HullBreach.Editor
             BuildWall(section.transform, $"{name}_West", new Vector3(-SectionHalfWidth, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f), visible: false);
 
             BuildSectionRoomVisuals(section.transform, centerZ);
+            BuildEmergencyLighting(section.transform, centerZ);
+            BuildDustMotes(section.transform, centerZ);
         }
 
         private const string QuaterniusWallPath = "Assets/Art/Quaternius_ModularSciFi/FBX/ShortWall_MetalPlates_Straight.fbx";
         private const string QuaterniusFloorPath = "Assets/Art/Quaternius_ModularSciFi/FBX/Platform_Metal.fbx";
         private const float QuaterniusGridCell = 4f; // confirmed via Tools/Hull Breach/Debug/Probe Quaternius Bounds: wall panel size=(0,1,4), floor tile size=(4,0,4).
+
+        // MVP_PLAN Phase 8.4 art pass: generated signage/decal textures (Nano Banana / Gemini).
+        private const string SignAirlockPath = "Assets/Art/Generated/Decals/sign_airlock.png";
+        private const string SignCipherLockPath = "Assets/Art/Generated/Decals/sign_cipherlock.png";
+        private const string SignExtractionPath = "Assets/Art/Generated/Decals/sign_extraction.png";
+        private const string DecalShaderName = "HullBreach/UnlitTransparentDoubleSided";
 
         /// <summary>
         /// Section rooms are now exactly 12x12 (3x3 Quaternius 4m grid
