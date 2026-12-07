@@ -2,44 +2,69 @@
 
 core/HullBreach.Core(.Tests): `cd core && dotnet test HullBreach.Core.Tests` must pass before considering any ClarityCalculator/puzzle-logic change done. dotnet-sdk IS installed (dotnet --list-sdks -> 10.0.113). 24/24 tests passing as of last run.
 
-unity/HullBreach: three automated test harnesses in Assets/Editor/ --
+unity/HullBreach: automated test harnesses in Assets/Editor/ --
 SmokeTestRunner.cs (Phase 0.7 connectivity), LobbySmokeTestRunner.cs
 (Phase 1.5 create/join by code), DiveSmokeTestRunner.cs (Phase 1.6
-ready->dive->scene-transition->spawn chain). All 3 PASS as of the
-latest run (re-verified together after every change in a batch, no
-regression). For ANY future networking/gameplay change, extend one of
-these or add a new one -- don't just eyeball Play Mode. See the
-unity-game-development skill for pitfalls that WILL bite silently:
-allowUnsafeCode/domain-reload SIGSEGV, EditorSceneManager.OpenScene
+ready->dive->scene-transition->spawn chain), BootstrapSmokeTestRunner.cs
+(Bootstrap->Lobby scene chain), MvpLoopSmokeTestRunner.cs (the real
+end-to-end check: lobby -> dive -> airlock -> all 3 Phase 4 puzzles
+solved in sequence through their real RPC paths -> extraction, ~5-6s).
+All PASS as of the latest run (re-verified together after every change
+in a batch, no regression). For ANY future networking/gameplay change,
+extend one of these or add a new one -- don't just eyeball Play Mode.
+See the unity-game-development skill for pitfalls that WILL bite
+silently: allowUnsafeCode/domain-reload SIGSEGV, EditorSceneManager.OpenScene
 fake-nulling asset refs, Spawn vs SpawnAsync, multi-peer
 SceneManager.GetActiveScene unreliability, and a cross-scene-transition
 fake-null breaking an early-return guard in a poll loop (check
 completion BEFORE any code path that could re-trigger a lookup for
 something a scene transition just removed). Baseline bar for any
 script change regardless: `-batchmode -nographics -quit` with
-`grep -c "error CS"` == 0; see mem:suggested_commands for the direct
-Editor launch command (Hub is broken for batchmode).
+`grep -c "error CS"` == 0 (compile-only); for actually RUNNING a
+Play-Mode smoke test via `-executeMethod`, do NOT also pass `-quit` --
+`-quit` exits the batch process before the test's async
+EditorApplication.update loop ever finishes, producing a false
+"exit 0, no PASS/FAIL logged" result. Let the test's own
+EditorApplication.Exit() inside its Finish() method be what terminates
+the process. See mem:suggested_commands for the direct Editor launch
+command (Hub is broken for batchmode).
+
+Phase 4 (puzzle rooms) is now fully done: all 3 types (Conflux Vents,
+Cipher Lock, Dead Man's Switch) exist as Unity NetworkBehaviour
+wrappers in Assets/Scripts/Gameplay/ and are wired into
+ShipLayoutScaffolder's 5-section layout (A spawn -> B Conflux Vents ->
+C Cipher Lock -> D Dead Man's Switch -> E Extraction), each gating the
+airlock into the next section. core/HullBreach.Core.Tests has
+separately-tested pure logic for Cipher Lock and Dead Man's Switch
+(CipherLockLogic/DeadMansSwitchLogic), but the Unity puzzles do NOT
+call into that core library -- they reimplement the same rules
+directly as NetworkBehaviours with Networked state, matching
+ConfluxVentsPuzzle's established pattern (the core library and the
+Unity wrapper have diverged in practice; don't assume one calls the
+other). Phase 4.6's human/friend-group playtest checkpoint is still
+open -- MvpLoopSmokeTestRunner proves completable/failable/wired, not
+"is this actually fun." Phase 5 (Threat AI) and Phase 6 (skill tree)
+have not been started -- no ThreatAI.cs, PlayerHealth.cs, SkillNode.so,
+or SkillTreeUI.cs exist yet. Phase 2 sub-items 2.1/2.2 (paper layout
+design, real ProBuilder greybox) are still explicitly left to the
+user, same division of labor as before.
 
 IMPORTANT: there are TWO clones of this repo on disk --
 /home/bots/Work/hull-breach (where all dev/testing happens, dual-
 remote-synced) and /home/bots/hull-breach (the user's separate working
-copy, opened live in their Editor GUI for manual playtesting). NEVER
-run a batchmode Editor process against a path while a live GUI Editor
-is open on that SAME path -- two Unity processes writing the same
-Library/ cache concurrently corrupts it. Check `pgrep -af hull-breach`
-first. The user's clone needs its own `git pull` to pick up new
-commits; it won't happen automatically.
+copy, opened live in their Editor GUI for manual playtesting, last
+observed on master a few commits behind). NEVER run a batchmode Editor
+process against a path while a live GUI Editor is open on that SAME
+path -- two Unity processes writing the same Library/ cache
+concurrently corrupts it. Check `pgrep -af -i unity` first. The user's
+clone needs its own `git pull` to pick up new commits; it won't happen
+automatically.
 
-For any change: commit, then push to BOTH `forgejo` and (via the
-`gh auth switch --user Bots` dance) `origin` -- see
-mem:suggested_commands. Still direct-to-master, no branch/PR flow
-adopted yet.
-
-Phase 1 (player/lobby/interact) is fully done and automated-test-
-verified. Phase 2 (ship layout): 2.3 Airlock.cs and 2.4
-CommsZone.cs/PlayerSectionTracker.cs are written and wired into a
-test room via DiveSceneScaffolder, but NOT yet covered by a dedicated
-automated test (only compile + scene-wiring + the existing regression
-suite). 2.1 (paper layout design) and 2.2 (ProBuilder greybox of the
-real layout) are explicitly left to the user -- that's level-design
-judgment, not scripting, per the established division of labor.
+Branch/PR flow IS adopted (as of PR #1, continued through #6):
+create a feature branch off master, push to both remotes, open a PR
+via gh (account Bots, see mem:suggested_commands), and merge it once
+the regression suite is green -- do not push feature work straight to
+master. .serena/memories/ edits count as code changes under this same
+PR flow: commit them on their own branch immediately, don't leave them
+uncommitted while doing anything else that might checkout/reset over
+them (see the serena-project-memories skill's pitfalls section).
