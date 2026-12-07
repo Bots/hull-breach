@@ -28,6 +28,16 @@ namespace HullBreach.Gameplay
         [SerializeField] private NetworkObject _puzzleRoomPrefab;
         [SerializeField] private Vector3 _puzzleRoomSpawnPosition = Vector3.zero;
 
+        [SerializeField] private NetworkObject _cipherLockAirlockPrefab;
+        [SerializeField] private Vector3 _cipherLockAirlockSpawnPosition = Vector3.zero;
+        [SerializeField] private NetworkObject _cipherLockRoomPrefab;
+        [SerializeField] private Vector3 _cipherLockRoomSpawnPosition = Vector3.zero;
+
+        [SerializeField] private NetworkObject _deadMansSwitchAirlockPrefab;
+        [SerializeField] private Vector3 _deadMansSwitchAirlockSpawnPosition = Vector3.zero;
+        [SerializeField] private NetworkObject _deadMansSwitchRoomPrefab;
+        [SerializeField] private Vector3 _deadMansSwitchRoomSpawnPosition = Vector3.zero;
+
         private async void Start()
         {
             NetworkRunner runner = NetworkRunner.Instances.FirstOrDefault(r => r != null && r.IsRunning);
@@ -47,6 +57,26 @@ namespace HullBreach.Gameplay
                 && puzzleRoom.TryGetComponent(out ConfluxVentsPuzzle puzzle))
             {
                 puzzle.SetGatedAirlock(airlock);
+            }
+
+            NetworkObject cipherAirlock = await TrySpawn(runner, _cipherLockAirlockPrefab, _cipherLockAirlockSpawnPosition);
+            NetworkObject cipherRoom = await TrySpawn(runner, _cipherLockRoomPrefab, _cipherLockRoomSpawnPosition);
+
+            if (cipherAirlock != null && cipherRoom != null
+                && cipherAirlock.TryGetComponent(out Airlock cipherGate)
+                && cipherRoom.TryGetComponent(out CipherLockPuzzle cipherPuzzle))
+            {
+                cipherPuzzle.SetGatedAirlock(cipherGate);
+            }
+
+            NetworkObject dmsAirlock = await TrySpawn(runner, _deadMansSwitchAirlockPrefab, _deadMansSwitchAirlockSpawnPosition);
+            NetworkObject dmsRoom = await TrySpawn(runner, _deadMansSwitchRoomPrefab, _deadMansSwitchRoomSpawnPosition);
+
+            if (dmsAirlock != null && dmsRoom != null
+                && dmsAirlock.TryGetComponent(out Airlock dmsGate)
+                && dmsRoom.TryGetComponent(out DeadMansSwitchPuzzle dmsPuzzle))
+            {
+                dmsPuzzle.SetGatedAirlock(dmsGate);
             }
         }
 

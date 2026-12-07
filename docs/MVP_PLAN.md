@@ -140,11 +140,18 @@ before building puzzles on top of it.
        "released" within a tight window (e.g. 0.5s, measured via Fusion's
        network tick, not client time) or it fails.
      - Fail: `AlarmBus.RaiseAlert()` + hull damage.
-4.5. Place one puzzle type per section from the Phase 2 layout.
+4.5. Place one puzzle type per section from the Phase 2 layout. DONE as
+     of the "phase4-remaining-puzzles" branch: ShipLayoutScaffolder now
+     builds 5 sections (A spawn, B Conflux Vents, C Cipher Lock, D Dead
+     Man's Switch, E Extraction), each puzzle gating the airlock into
+     the next section, and MvpLoopSmokeTestRunner solves all 3 in
+     sequence end to end (automated PASS, not yet a human playtest).
 4.6. **Checkpoint:** a 2-3 person test group completes all 3 puzzles using
      only in-game voice (not Discord) with comms degradation live between
      the relevant stations. This is the first checkpoint that actually
-     tests the full pitch together.
+     tests the full pitch together. STILL OPEN -- the automated smoke
+     test above proves the puzzles are completable/failable and wired
+     into progression, but a human/friend-group pass hasn't happened.
 
 ## Phase 5 — Threat AI (1 enemy type)
 

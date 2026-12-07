@@ -7,11 +7,13 @@ using UnityEngine;
 namespace HullBreach.Editor
 {
     /// <summary>
-    /// MVP_PLAN Phase 2.1/2.2 + 4.2 + 7.2, collapsed into one scaffolder
-    /// so there's an actually-playable MVP loop: Section A (spawn) --
-    /// corridor -- Airlock 1 (plain button) -- Section B (Conflux Vents
-    /// puzzle) -- corridor -- Airlock 2 (puzzle-gated, no direct
-    /// interact) -- Section C (ExtractionZone).
+    /// MVP_PLAN Phase 2.1/2.2 + 4.2/4.3/4.4 + 7.2, collapsed into one
+    /// scaffolder so there's an actually-playable MVP loop: Section A
+    /// (spawn) -- Airlock 1 (plain button) -- Section B (Conflux Vents)
+    /// -- Airlock 2 (gated) -- Section C (Cipher Lock) -- Airlock 3
+    /// (gated) -- Section D (Dead Man's Switch) -- Airlock 4 (gated) --
+    /// Section E (ExtractionZone). All 3 of MVP_PLAN's puzzle types are
+    /// now on the loop, each gating the airlock to the next section.
     ///
     /// Primitives only, deliberately not pretty -- real level-layout
     /// design (hand-placed ProBuilder geometry) was always meant to be
@@ -36,24 +38,39 @@ namespace HullBreach.Editor
     {
         private const string GatedAirlockPrefabPath = "Assets/Prefabs/GatedAirlock.prefab";
         private const string PuzzleRoomPrefabPath = "Assets/Prefabs/ConfluxVentsRoom.prefab";
+        private const string CipherLockAirlockPrefabPath = "Assets/Prefabs/CipherLockAirlock.prefab";
+        private const string CipherLockRoomPrefabPath = "Assets/Prefabs/CipherLockRoom.prefab";
+        private const string DeadMansSwitchAirlockPrefabPath = "Assets/Prefabs/DeadMansSwitchAirlock.prefab";
+        private const string DeadMansSwitchRoomPrefabPath = "Assets/Prefabs/DeadMansSwitchRoom.prefab";
 
         // Section centers along Z. Corridor length is the gap between
         // a section's near wall and the next section's far wall.
+        // Five sections now (Phase 4.3/4.4 added Cipher Lock and Dead
+        // Man's Switch after Conflux Vents, pushing Extraction further
+        // down the line): A spawn -> B Conflux Vents -> C Cipher Lock ->
+        // D Dead Man's Switch -> E Extraction.
         private const float SectionHalfDepth = 6f;
         private const float CorridorLength = 28f;
         private const float SectionAZ = 0f;
         private const float SectionBZ = SectionAZ + SectionHalfDepth + CorridorLength + SectionHalfDepth;
         private const float SectionCZ = SectionBZ + SectionHalfDepth + CorridorLength + SectionHalfDepth;
+        private const float SectionDZ = SectionCZ + SectionHalfDepth + CorridorLength + SectionHalfDepth;
+        private const float SectionEZ = SectionDZ + SectionHalfDepth + CorridorLength + SectionHalfDepth;
 
         [MenuItem("Tools/Hull Breach/Create MVP Ship Layout")]
         public static void CreateMvpShipLayout()
         {
             NetworkObject airlock1Prefab = CreateAirlockPrefab("Airlock", AirlockPrefabPath, allowDirectInteract: true);
             NetworkObject airlock2Prefab = CreateAirlockPrefab("GatedAirlock", GatedAirlockPrefabPath, allowDirectInteract: false);
+            NetworkObject airlock3Prefab = CreateAirlockPrefab("CipherLockAirlock", CipherLockAirlockPrefabPath, allowDirectInteract: false);
+            NetworkObject airlock4Prefab = CreateAirlockPrefab("DeadMansSwitchAirlock", DeadMansSwitchAirlockPrefabPath, allowDirectInteract: false);
             NetworkObject puzzleRoomPrefab = CreatePuzzleRoomPrefab();
+            NetworkObject cipherLockRoomPrefab = CreateCipherLockRoomPrefab();
+            NetworkObject deadMansSwitchRoomPrefab = CreateDeadMansSwitchRoomPrefab();
             NetworkObject buttonPrefab = CreateTestButtonPrefab();
 
-            WireDiveScene(buttonPrefab, airlock1Prefab, airlock2Prefab, puzzleRoomPrefab);
+            WireDiveScene(buttonPrefab, airlock1Prefab, airlock2Prefab, airlock3Prefab, airlock4Prefab,
+                puzzleRoomPrefab, cipherLockRoomPrefab, deadMansSwitchRoomPrefab);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -157,6 +174,84 @@ namespace HullBreach.Editor
             return AssetDatabase.LoadAssetAtPath<NetworkObject>(PuzzleRoomPrefabPath);
         }
 
+        private static NetworkObject CreateCipherLockRoomPrefab()
+        {
+            GameObject root = new("CipherLockRoom");
+            root.AddComponent<NetworkObject>();
+            CipherLockPuzzle puzzle = root.AddComponent<CipherLockPuzzle>();
+
+            GameObject display = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            display.name = "BulkheadDisplay";
+            display.transform.SetParent(root.transform, false);
+            display.transform.localPosition = new Vector3(0f, 1f, 2f);
+            display.transform.localScale = new Vector3(2f, 1.2f, 0.3f);
+            display.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.8f, 0.2f, 0.2f));
+
+            for (int i = 0; i < CipherLockPuzzle.GlyphCount; i++)
+            {
+                GameObject slot = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                slot.name = $"KeypadSlot_{i}";
+                slot.transform.SetParent(root.transform, false);
+                slot.transform.localPosition = new Vector3(-1.5f + i, 0.75f, -2f);
+                slot.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
+                slot.GetComponent<Renderer>().sharedMaterial = MakeMaterial(Color.gray);
+
+                KeypadSlot slotScript = slot.AddComponent<KeypadSlot>();
+                var slotSo = new SerializedObject(slotScript);
+                slotSo.FindProperty("_slotIndex").intValue = i;
+                slotSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            GameObject confirmButton = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            confirmButton.name = "KeypadConfirmButton";
+            confirmButton.transform.SetParent(root.transform, false);
+            confirmButton.transform.localPosition = new Vector3(2.5f, 0.75f, -2f);
+            confirmButton.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
+            confirmButton.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.2f, 0.8f, 0.2f));
+            confirmButton.AddComponent<KeypadConfirmButton>();
+
+            var puzzleSo = new SerializedObject(puzzle);
+            puzzleSo.FindProperty("_displayAnchor").objectReferenceValue = display.transform;
+            puzzleSo.ApplyModifiedPropertiesWithoutUndo();
+
+            System.IO.Directory.CreateDirectory("Assets/Prefabs");
+            PrefabUtility.SaveAsPrefabAsset(root, CipherLockRoomPrefabPath);
+            Object.DestroyImmediate(root);
+            return AssetDatabase.LoadAssetAtPath<NetworkObject>(CipherLockRoomPrefabPath);
+        }
+
+        private static NetworkObject CreateDeadMansSwitchRoomPrefab()
+        {
+            GameObject root = new("DeadMansSwitchRoom");
+            root.AddComponent<NetworkObject>();
+            root.AddComponent<DeadMansSwitchPuzzle>();
+
+            for (int i = 0; i < DeadMansSwitchPuzzle.PlateCount; i++)
+            {
+                GameObject plate = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                plate.name = $"PressurePlate_{i}";
+                plate.transform.SetParent(root.transform, false);
+                plate.transform.localPosition = new Vector3(-3f + i * 3f, 0.1f, 0f);
+                plate.transform.localScale = new Vector3(1.4f, 0.1f, 1.4f);
+                plate.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.9f, 0.8f, 0.1f));
+
+                BoxCollider trigger = plate.AddComponent<BoxCollider>();
+                trigger.isTrigger = true;
+                trigger.size = new Vector3(1.4f, 2f, 1.4f);
+                trigger.center = new Vector3(0f, 1f, 0f);
+
+                PressurePlate plateScript = plate.AddComponent<PressurePlate>();
+                var plateSo = new SerializedObject(plateScript);
+                plateSo.FindProperty("_plateIndex").intValue = i;
+                plateSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            System.IO.Directory.CreateDirectory("Assets/Prefabs");
+            PrefabUtility.SaveAsPrefabAsset(root, DeadMansSwitchRoomPrefabPath);
+            Object.DestroyImmediate(root);
+            return AssetDatabase.LoadAssetAtPath<NetworkObject>(DeadMansSwitchRoomPrefabPath);
+        }
+
         private static Material MakeMaterial(Color color)
         {
             var material = new Material(Shader.Find("Universal Render Pipeline/Lit")
@@ -166,7 +261,9 @@ namespace HullBreach.Editor
             return material;
         }
 
-        private static void WireDiveScene(NetworkObject buttonPrefab, NetworkObject airlock1Prefab, NetworkObject airlock2Prefab, NetworkObject puzzleRoomPrefab)
+        private static void WireDiveScene(NetworkObject buttonPrefab, NetworkObject airlock1Prefab, NetworkObject airlock2Prefab,
+            NetworkObject airlock3Prefab, NetworkObject airlock4Prefab,
+            NetworkObject puzzleRoomPrefab, NetworkObject cipherLockRoomPrefab, NetworkObject deadMansSwitchRoomPrefab)
         {
             var scene = EditorSceneManager.OpenScene("Assets/Scenes/Dive.unity");
 
@@ -176,7 +273,11 @@ namespace HullBreach.Editor
             buttonPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(TestButtonPrefabPath);
             airlock1Prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(AirlockPrefabPath);
             airlock2Prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(GatedAirlockPrefabPath);
+            airlock3Prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(CipherLockAirlockPrefabPath);
+            airlock4Prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(DeadMansSwitchAirlockPrefabPath);
             puzzleRoomPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(PuzzleRoomPrefabPath);
+            cipherLockRoomPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(CipherLockRoomPrefabPath);
+            deadMansSwitchRoomPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(DeadMansSwitchRoomPrefabPath);
 
             foreach (string staleName in new[] { "TestRoom", "DiveSceneBootstrap", "ShipLayout" })
             {
@@ -191,17 +292,23 @@ namespace HullBreach.Editor
 
             BuildSectionRoom(root.transform, "SectionA_Spawn", SectionAZ);
             BuildCorridor(root.transform, "Corridor_AB", (SectionAZ + SectionBZ) / 2f, CorridorLength);
-            BuildSectionRoom(root.transform, "SectionB_Puzzle", SectionBZ);
+            BuildSectionRoom(root.transform, "SectionB_ConfluxVents", SectionBZ);
             BuildCorridor(root.transform, "Corridor_BC", (SectionBZ + SectionCZ) / 2f, CorridorLength);
-            BuildSectionRoom(root.transform, "SectionC_Extraction", SectionCZ);
+            BuildSectionRoom(root.transform, "SectionC_CipherLock", SectionCZ);
+            BuildCorridor(root.transform, "Corridor_CD", (SectionCZ + SectionDZ) / 2f, CorridorLength);
+            BuildSectionRoom(root.transform, "SectionD_DeadMansSwitch", SectionDZ);
+            BuildCorridor(root.transform, "Corridor_DE", (SectionDZ + SectionEZ) / 2f, CorridorLength);
+            BuildSectionRoom(root.transform, "SectionE_Extraction", SectionEZ);
 
             BuildCommsZone(root.transform, "CommsZone_A", "A", new Vector3(0f, 1f, SectionAZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
             BuildCommsZone(root.transform, "CommsZone_B", "B", new Vector3(0f, 1f, SectionBZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
-            BuildCommsZone(root.transform, "CommsZone_C", "C", new Vector3(0f, 1f, SectionCZ), new Vector3(10f, 3f, SectionHalfDepth * 2f));
+            BuildCommsZone(root.transform, "CommsZone_C", "C", new Vector3(0f, 1f, SectionCZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_D", "D", new Vector3(0f, 1f, SectionDZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_E", "E", new Vector3(0f, 1f, SectionEZ), new Vector3(10f, 3f, SectionHalfDepth * 2f));
 
             GameObject extractionZoneGo = new("ExtractionZone");
             extractionZoneGo.transform.SetParent(root.transform, false);
-            extractionZoneGo.transform.localPosition = new Vector3(0f, 1f, SectionCZ);
+            extractionZoneGo.transform.localPosition = new Vector3(0f, 1f, SectionEZ);
             BoxCollider extractionCollider = extractionZoneGo.AddComponent<BoxCollider>();
             extractionCollider.size = new Vector3(8f, 3f, 8f);
             extractionCollider.isTrigger = true;
@@ -209,6 +316,8 @@ namespace HullBreach.Editor
 
             float airlock1Z = SectionAZ + SectionHalfDepth + 0.5f;
             float airlock2Z = SectionBZ + SectionHalfDepth + 0.5f;
+            float airlock3Z = SectionCZ + SectionHalfDepth + 0.5f;
+            float airlock4Z = SectionDZ + SectionHalfDepth + 0.5f;
 
             GameObject bootstrapGo = new("DiveSceneBootstrap");
             DiveSceneBootstrap bootstrap = bootstrapGo.AddComponent<DiveSceneBootstrap>();
@@ -221,13 +330,23 @@ namespace HullBreach.Editor
             so.FindProperty("_gatedAirlockSpawnPosition").vector3Value = new Vector3(0f, 1.5f, airlock2Z);
             so.FindProperty("_puzzleRoomPrefab").objectReferenceValue = puzzleRoomPrefab;
             so.FindProperty("_puzzleRoomSpawnPosition").vector3Value = new Vector3(0f, 0f, SectionBZ);
+            so.FindProperty("_cipherLockAirlockPrefab").objectReferenceValue = airlock3Prefab;
+            so.FindProperty("_cipherLockAirlockSpawnPosition").vector3Value = new Vector3(0f, 1.5f, airlock3Z);
+            so.FindProperty("_cipherLockRoomPrefab").objectReferenceValue = cipherLockRoomPrefab;
+            so.FindProperty("_cipherLockRoomSpawnPosition").vector3Value = new Vector3(0f, 0f, SectionCZ);
+            so.FindProperty("_deadMansSwitchAirlockPrefab").objectReferenceValue = airlock4Prefab;
+            so.FindProperty("_deadMansSwitchAirlockSpawnPosition").vector3Value = new Vector3(0f, 1.5f, airlock4Z);
+            so.FindProperty("_deadMansSwitchRoomPrefab").objectReferenceValue = deadMansSwitchRoomPrefab;
+            so.FindProperty("_deadMansSwitchRoomSpawnPosition").vector3Value = new Vector3(0f, 0f, SectionDZ);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log("ShipLayoutScaffolder: wired ShipLayout + DiveSceneBootstrap into Dive.unity " +
                 $"(button={(buttonPrefab == null ? "NULL" : "ok")}, airlock1={(airlock1Prefab == null ? "NULL" : "ok")}, " +
-                $"airlock2={(airlock2Prefab == null ? "NULL" : "ok")}, puzzle={(puzzleRoomPrefab == null ? "NULL" : "ok")}).");
+                $"airlock2={(airlock2Prefab == null ? "NULL" : "ok")}, puzzle={(puzzleRoomPrefab == null ? "NULL" : "ok")}, " +
+                $"airlock3={(airlock3Prefab == null ? "NULL" : "ok")}, cipherLockRoom={(cipherLockRoomPrefab == null ? "NULL" : "ok")}, " +
+                $"airlock4={(airlock4Prefab == null ? "NULL" : "ok")}, deadMansSwitchRoom={(deadMansSwitchRoomPrefab == null ? "NULL" : "ok")}).");
         }
 
         private static void BuildSectionRoom(Transform parent, string name, float centerZ)
