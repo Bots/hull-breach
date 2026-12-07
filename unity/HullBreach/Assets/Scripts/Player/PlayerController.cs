@@ -72,6 +72,7 @@ namespace HullBreach.Player
             if (HasInputAuthority)
             {
                 Local = this;
+                LockCursor();
             }
         }
 
@@ -80,7 +81,20 @@ namespace HullBreach.Player
             if (Local == this)
             {
                 Local = null;
+                UnlockCursor();
             }
+        }
+
+        private static void LockCursor()
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        private static void UnlockCursor()
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
 
         public override void FixedUpdateNetwork()
@@ -117,6 +131,25 @@ namespace HullBreach.Player
             if (!HasInputAuthority || _cameraPivot == null || Mouse.current == null)
             {
                 return;
+            }
+
+            // Escape frees the cursor (alt-tab, click the Editor's own
+            // UI, etc.) without leaving Play Mode; clicking back into
+            // the Game view re-locks it. Standard first-person pattern
+            // -- without this, Cursor.lockState.Locked would trap the
+            // cursor with no way back out short of stopping Play Mode.
+            if (Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame)
+            {
+                UnlockCursor();
+            }
+            else if (Cursor.lockState != CursorLockMode.Locked && Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                LockCursor();
+            }
+
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                return; // don't read look input while the cursor is free -- same convention as Escape pausing look.
             }
 
             Vector2 delta = Mouse.current.delta.ReadValue();
