@@ -178,4 +178,6 @@ MonoBehaviour:
   _blockingCollider: {fileID: 3956375169421288331}
   _openLocalPosition: {x: 0, y: 3, z: 0}
   _allowDirectInteract: 1
+  _openClip: {fileID: 8300000, guid: 6b42c31f5481901a890ce0fa1083d0bd, type: 3}
+  _closeClip: {fileID: 8300000, guid: dc5771a139fd99e99bd046e226a84205, type: 3}
   _DoorState: 0

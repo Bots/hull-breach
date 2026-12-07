@@ -123,6 +123,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _slotIndex: 1
   _label: {fileID: 0}
+  _cycleClip: {fileID: 8300000, guid: 24ea40bc75c46222b8641fbf444ae894, type: 3}
 --- !u!1 &5915639762622030828
 GameObject:
   m_ObjectHideFlags: 0
@@ -352,6 +353,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e478aeea4862340509625236c9198e28, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _confirmClip: {fileID: 8300000, guid: 77a84ef9fbb57de35b42e61cba4eb11a, type: 3}
 --- !u!1 &8633506045187335182
 GameObject:
   m_ObjectHideFlags: 0
@@ -475,6 +477,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _slotIndex: 0
   _label: {fileID: 0}
+  _cycleClip: {fileID: 8300000, guid: 24ea40bc75c46222b8641fbf444ae894, type: 3}
 --- !u!1 &8673001804062326886
 GameObject:
   m_ObjectHideFlags: 0
@@ -598,6 +601,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _slotIndex: 2
   _label: {fileID: 0}
+  _cycleClip: {fileID: 8300000, guid: 24ea40bc75c46222b8641fbf444ae894, type: 3}
 --- !u!1 &8726670718225811863
 GameObject:
   m_ObjectHideFlags: 0
@@ -721,6 +725,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _slotIndex: 3
   _label: {fileID: 0}
+  _cycleClip: {fileID: 8300000, guid: 24ea40bc75c46222b8641fbf444ae894, type: 3}
 --- !u!1 &8889822987363035044
 GameObject:
   m_ObjectHideFlags: 0
@@ -796,4 +801,6 @@ MonoBehaviour:
   _displayRevealRadius: 4
   _displayAnchor: {fileID: 7205423993542563133}
   _gatedAirlock: {fileID: 0}
+  _solveClip: {fileID: 8300000, guid: be4f103a827855acca10c06c4cfd4863, type: 3}
+  _failClip: {fileID: 8300000, guid: be6c94d79f29aad348ae10307960c409, type: 3}
   _TargetSequence: 

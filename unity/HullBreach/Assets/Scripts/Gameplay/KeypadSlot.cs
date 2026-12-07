@@ -15,6 +15,7 @@ namespace HullBreach.Gameplay
     {
         [SerializeField] private int _slotIndex;
         [SerializeField] private TextMesh _label;
+        [SerializeField] private AudioClip _cycleClip;
 
         private CipherLockPuzzle _puzzle;
         private int _lastRenderedValue = -1;
@@ -53,6 +54,7 @@ namespace HullBreach.Gameplay
                 return;
             }
 
+            HullBreach.Audio.SfxPlayer.PlayOneShot(_cycleClip, transform.position);
             int next = (_puzzle.GetAttemptSlot(_slotIndex) + 1) % CipherLockPuzzle.GlyphValueCount;
             _puzzle.RequestSetSlot(_slotIndex, next);
         }

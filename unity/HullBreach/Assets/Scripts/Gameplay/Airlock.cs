@@ -22,6 +22,8 @@ namespace HullBreach.Gameplay
         [SerializeField] private Collider _blockingCollider;
         [SerializeField] private Vector3 _openLocalPosition = new(0f, 3f, 0f);
         [SerializeField] private bool _allowDirectInteract = true;
+        [SerializeField] private AudioClip _openClip;
+        [SerializeField] private AudioClip _closeClip;
 
         public enum State
         {
@@ -47,18 +49,18 @@ namespace HullBreach.Gameplay
 
         public override void Spawned()
         {
-            ApplyVisual();
+            ApplyVisual(playAudio: false);
         }
 
         public override void Render()
         {
             if (DoorState != _lastRendered)
             {
-                ApplyVisual();
+                ApplyVisual(playAudio: true);
             }
         }
 
-        private void ApplyVisual()
+        private void ApplyVisual(bool playAudio)
         {
             _lastRendered = DoorState;
             bool unlocked = DoorState == State.Unlocked;
@@ -71,6 +73,17 @@ namespace HullBreach.Gameplay
             if (_blockingCollider != null)
             {
                 _blockingCollider.enabled = !unlocked;
+            }
+
+            // Runs inside Render(), which every peer calls (not just
+            // state authority) -- unlike OnSolve/RPC methods, this is
+            // the right place for "everyone should hear this" audio.
+            // Gated by playAudio=false on the initial Spawned() call so
+            // establishing the starting Locked state doesn't play a
+            // phantom close sound.
+            if (playAudio)
+            {
+                HullBreach.Audio.SfxPlayer.PlayOneShot(unlocked ? _openClip : _closeClip, transform.position);
             }
         }
 

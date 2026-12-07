@@ -43,6 +43,18 @@ namespace HullBreach.Editor
         private const string DeadMansSwitchAirlockPrefabPath = "Assets/Prefabs/DeadMansSwitchAirlock.prefab";
         private const string DeadMansSwitchRoomPrefabPath = "Assets/Prefabs/DeadMansSwitchRoom.prefab";
 
+        // MVP_PLAN Phase 8.3 SFX (Kenney Sci-Fi Sounds / Interface Sounds, both CC0, see Assets/Audio/LICENSE_*.txt).
+        private const string DoorOpenClipPath = "Assets/Audio/SFX/door_open.ogg";
+        private const string DoorCloseClipPath = "Assets/Audio/SFX/door_close.ogg";
+        private const string AlarmClipPath = "Assets/Audio/SFX/alarm_stinger.ogg";
+        private const string PuzzleSolveClipPath = "Assets/Audio/SFX/puzzle_solve.ogg";
+        private const string PuzzleFailClipPath = "Assets/Audio/SFX/puzzle_fail.ogg";
+        private const string InteractClickClipPath = "Assets/Audio/SFX/interact_click.ogg";
+        private const string ConfirmButtonClipPath = "Assets/Audio/SFX/confirm_button.ogg";
+        private const string LeverPullClipPath = "Assets/Audio/SFX/lever_pull.ogg";
+        private const string PlateStepClipPath = "Assets/Audio/SFX/plate_step.ogg";
+        private const string ShipHumClipPath = "Assets/Audio/Ambient/ship_hum.ogg";
+
         // Section centers along Z. Corridor length is the gap between
         // a section's near wall and the next section's far wall.
         // Five sections now (Phase 4.3/4.4 added Cipher Lock and Dead
@@ -50,6 +62,7 @@ namespace HullBreach.Editor
         // down the line): A spawn -> B Conflux Vents -> C Cipher Lock ->
         // D Dead Man's Switch -> E Extraction.
         private const float SectionHalfDepth = 6f;
+        private const float SectionHalfWidth = 6f; // 12m square rooms now -- matches the Quaternius 4m grid cleanly (3x3 cells), see BuildSectionRoomVisuals.
         private const float CorridorLength = 28f;
         private const float SectionAZ = 0f;
         private const float SectionBZ = SectionAZ + SectionHalfDepth + CorridorLength + SectionHalfDepth;
@@ -125,6 +138,8 @@ namespace HullBreach.Editor
             so.FindProperty("_blockingCollider").objectReferenceValue = blockingCollider;
             so.FindProperty("_openLocalPosition").vector3Value = new Vector3(0f, 3f, 0f);
             so.FindProperty("_allowDirectInteract").boolValue = allowDirectInteract;
+            so.FindProperty("_openClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DoorOpenClipPath);
+            so.FindProperty("_closeClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DoorCloseClipPath);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             System.IO.Directory.CreateDirectory("Assets/Prefabs");
@@ -161,11 +176,14 @@ namespace HullBreach.Editor
                 var leverSo = new SerializedObject(leverScript);
                 leverSo.FindProperty("_leverIndex").intValue = i;
                 leverSo.FindProperty("_renderer").objectReferenceValue = leverRenderer;
+                leverSo.FindProperty("_pullClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(LeverPullClipPath);
                 leverSo.ApplyModifiedPropertiesWithoutUndo();
             }
 
             var puzzleSo = new SerializedObject(puzzle);
             puzzleSo.FindProperty("_consoleAnchor").objectReferenceValue = console.transform;
+            puzzleSo.FindProperty("_solveClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(PuzzleSolveClipPath);
+            puzzleSo.FindProperty("_failClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(PuzzleFailClipPath);
             puzzleSo.ApplyModifiedPropertiesWithoutUndo();
 
             System.IO.Directory.CreateDirectory("Assets/Prefabs");
@@ -199,6 +217,7 @@ namespace HullBreach.Editor
                 KeypadSlot slotScript = slot.AddComponent<KeypadSlot>();
                 var slotSo = new SerializedObject(slotScript);
                 slotSo.FindProperty("_slotIndex").intValue = i;
+                slotSo.FindProperty("_cycleClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(InteractClickClipPath);
                 slotSo.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -208,10 +227,15 @@ namespace HullBreach.Editor
             confirmButton.transform.localPosition = new Vector3(2.5f, 0.75f, -2f);
             confirmButton.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
             confirmButton.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.2f, 0.8f, 0.2f));
-            confirmButton.AddComponent<KeypadConfirmButton>();
+            KeypadConfirmButton confirmScript = confirmButton.AddComponent<KeypadConfirmButton>();
+            var confirmSo = new SerializedObject(confirmScript);
+            confirmSo.FindProperty("_confirmClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(ConfirmButtonClipPath);
+            confirmSo.ApplyModifiedPropertiesWithoutUndo();
 
             var puzzleSo = new SerializedObject(puzzle);
             puzzleSo.FindProperty("_displayAnchor").objectReferenceValue = display.transform;
+            puzzleSo.FindProperty("_solveClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(PuzzleSolveClipPath);
+            puzzleSo.FindProperty("_failClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(PuzzleFailClipPath);
             puzzleSo.ApplyModifiedPropertiesWithoutUndo();
 
             System.IO.Directory.CreateDirectory("Assets/Prefabs");
@@ -224,7 +248,7 @@ namespace HullBreach.Editor
         {
             GameObject root = new("DeadMansSwitchRoom");
             root.AddComponent<NetworkObject>();
-            root.AddComponent<DeadMansSwitchPuzzle>();
+            DeadMansSwitchPuzzle puzzle = root.AddComponent<DeadMansSwitchPuzzle>();
 
             for (int i = 0; i < DeadMansSwitchPuzzle.PlateCount; i++)
             {
@@ -243,8 +267,14 @@ namespace HullBreach.Editor
                 PressurePlate plateScript = plate.AddComponent<PressurePlate>();
                 var plateSo = new SerializedObject(plateScript);
                 plateSo.FindProperty("_plateIndex").intValue = i;
+                plateSo.FindProperty("_stepClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(PlateStepClipPath);
                 plateSo.ApplyModifiedPropertiesWithoutUndo();
             }
+
+            var puzzleSo = new SerializedObject(puzzle);
+            puzzleSo.FindProperty("_solveClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(PuzzleSolveClipPath);
+            puzzleSo.FindProperty("_failClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(PuzzleFailClipPath);
+            puzzleSo.ApplyModifiedPropertiesWithoutUndo();
 
             System.IO.Directory.CreateDirectory("Assets/Prefabs");
             PrefabUtility.SaveAsPrefabAsset(root, DeadMansSwitchRoomPrefabPath);
@@ -300,11 +330,11 @@ namespace HullBreach.Editor
             BuildCorridor(root.transform, "Corridor_DE", (SectionDZ + SectionEZ) / 2f, CorridorLength);
             BuildSectionRoom(root.transform, "SectionE_Extraction", SectionEZ);
 
-            BuildCommsZone(root.transform, "CommsZone_A", "A", new Vector3(0f, 1f, SectionAZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
-            BuildCommsZone(root.transform, "CommsZone_B", "B", new Vector3(0f, 1f, SectionBZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
-            BuildCommsZone(root.transform, "CommsZone_C", "C", new Vector3(0f, 1f, SectionCZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
-            BuildCommsZone(root.transform, "CommsZone_D", "D", new Vector3(0f, 1f, SectionDZ), new Vector3(10f, 3f, SectionHalfDepth * 2f + CorridorLength));
-            BuildCommsZone(root.transform, "CommsZone_E", "E", new Vector3(0f, 1f, SectionEZ), new Vector3(10f, 3f, SectionHalfDepth * 2f));
+            BuildCommsZone(root.transform, "CommsZone_A", "A", new Vector3(0f, 1f, SectionAZ), new Vector3(SectionHalfWidth * 2f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_B", "B", new Vector3(0f, 1f, SectionBZ), new Vector3(SectionHalfWidth * 2f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_C", "C", new Vector3(0f, 1f, SectionCZ), new Vector3(SectionHalfWidth * 2f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_D", "D", new Vector3(0f, 1f, SectionDZ), new Vector3(SectionHalfWidth * 2f, 3f, SectionHalfDepth * 2f + CorridorLength));
+            BuildCommsZone(root.transform, "CommsZone_E", "E", new Vector3(0f, 1f, SectionEZ), new Vector3(SectionHalfWidth * 2f, 3f, SectionHalfDepth * 2f));
 
             GameObject extractionZoneGo = new("ExtractionZone");
             extractionZoneGo.transform.SetParent(root.transform, false);
@@ -313,6 +343,27 @@ namespace HullBreach.Editor
             extractionCollider.size = new Vector3(8f, 3f, 8f);
             extractionCollider.isTrigger = true;
             extractionZoneGo.AddComponent<ExtractionZone>();
+
+            GameObject alarmListenerGo = new("AlarmSfxListener");
+            alarmListenerGo.transform.SetParent(root.transform, false);
+            AlarmSfxListener alarmListener = alarmListenerGo.AddComponent<AlarmSfxListener>();
+            var alarmSo = new SerializedObject(alarmListener);
+            alarmSo.FindProperty("_alarmClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(AlarmClipPath);
+            alarmSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Ambient hum: one global 2D looping source, not per-section
+            // 3D placement -- a real derelict ship would want localized
+            // engine/vent hum per corridor, but that's real Phase 8
+            // polish scope, not this pass (same "cheap, not final" bar
+            // as everything else this scaffolder builds).
+            GameObject ambientGo = new("AmbientShipHum");
+            ambientGo.transform.SetParent(root.transform, false);
+            AudioSource ambientSource = ambientGo.AddComponent<AudioSource>();
+            ambientSource.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(ShipHumClipPath);
+            ambientSource.loop = true;
+            ambientSource.playOnAwake = true;
+            ambientSource.spatialBlend = 0f;
+            ambientSource.volume = 0.35f;
 
             float airlock1Z = SectionAZ + SectionHalfDepth + 0.5f;
             float airlock2Z = SectionBZ + SectionHalfDepth + 0.5f;
@@ -354,11 +405,96 @@ namespace HullBreach.Editor
             GameObject section = new(name);
             section.transform.SetParent(parent, false);
 
-            BuildFloor(section.transform, new Vector3(0f, -0.5f, centerZ), new Vector3(10f, 1f, SectionHalfDepth * 2f));
-            BuildWall(section.transform, $"{name}_North", new Vector3(0f, 1.5f, centerZ + SectionHalfDepth), new Vector3(10f, 3f, 0.3f));
-            BuildWall(section.transform, $"{name}_South", new Vector3(0f, 1.5f, centerZ - SectionHalfDepth), new Vector3(10f, 3f, 0.3f));
-            BuildWall(section.transform, $"{name}_East", new Vector3(5f, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f));
-            BuildWall(section.transform, $"{name}_West", new Vector3(-5f, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f));
+            BuildFloor(section.transform, new Vector3(0f, -0.5f, centerZ), new Vector3(SectionHalfWidth * 2f, 1f, SectionHalfDepth * 2f), visible: false);
+            BuildWall(section.transform, $"{name}_North", new Vector3(0f, 1.5f, centerZ + SectionHalfDepth), new Vector3(SectionHalfWidth * 2f, 3f, 0.3f), visible: false);
+            BuildWall(section.transform, $"{name}_South", new Vector3(0f, 1.5f, centerZ - SectionHalfDepth), new Vector3(SectionHalfWidth * 2f, 3f, 0.3f), visible: false);
+            BuildWall(section.transform, $"{name}_East", new Vector3(SectionHalfWidth, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f), visible: false);
+            BuildWall(section.transform, $"{name}_West", new Vector3(-SectionHalfWidth, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f), visible: false);
+
+            BuildSectionRoomVisuals(section.transform, centerZ);
+        }
+
+        private const string QuaterniusWallPath = "Assets/Art/Quaternius_ModularSciFi/FBX/ShortWall_MetalPlates_Straight.fbx";
+        private const string QuaterniusFloorPath = "Assets/Art/Quaternius_ModularSciFi/FBX/Platform_Metal.fbx";
+        private const float QuaterniusGridCell = 4f; // confirmed via Tools/Hull Breach/Debug/Probe Quaternius Bounds: wall panel size=(0,1,4), floor tile size=(4,0,4).
+
+        /// <summary>
+        /// Section rooms are now exactly 12x12 (3x3 Quaternius 4m grid
+        /// cells per the collision primitives above, which stayed at
+        /// their original transforms per the corridor-texturing
+        /// precedent -- only the visible renderers are the new asset,
+        /// collision is untouched primitives with disabled renderers).
+        /// The wall panel's own pivot sits at a 4x4 cell's CENTER with
+        /// the mesh offset to that cell's +local-X edge (confirmed via
+        /// the bounds probe: size.x=0, center.x=2) -- each wall
+        /// instance below is wrapped in a "mount" empty recentered so
+        /// the rendered panel's world center lands exactly on the
+        /// mount's position, so mount placement/rotation math doesn't
+        /// have to account for that off-center pivot.
+        /// </summary>
+        private static void BuildSectionRoomVisuals(Transform parent, float centerZ)
+        {
+            GameObject wallPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(QuaterniusWallPath);
+            GameObject floorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(QuaterniusFloorPath);
+            if (wallPrefab == null || floorPrefab == null)
+            {
+                return; // Art pack not present in this checkout -- room stays primitives, still fully functional.
+            }
+
+            // Floor: 3x3 grid of 4x4 tiles, pivot already centered per cell (center=(0,0,0)) so no recenter offset needed.
+            for (int ix = 0; ix < 3; ix++)
+            {
+                for (int iz = 0; iz < 3; iz++)
+                {
+                    float x = (ix - 1) * QuaterniusGridCell;
+                    float z = centerZ + (iz - 1) * QuaterniusGridCell;
+                    GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(floorPrefab, parent);
+                    tile.name = $"FloorVisual_{ix}_{iz}";
+                    tile.transform.localPosition = new Vector3(x, -0.5f, z);
+                }
+            }
+
+            // Walls: 3 segments per side, each a 4x4 cell. North/South run along world X and need the panel's
+            // local-Z length axis rotated 90 degrees onto world X; East/West run along world Z, no rotation.
+            // Facing (which side is the visible face) is unknown until checked with a real render -- see
+            // Tools/Hull Breach/Debug/Render Section Screenshot -- so this starts with no extra flip rotation
+            // and gets a 180-degree correction added per-side only if the screenshot shows a backface.
+            for (int i = 0; i < 3; i++)
+            {
+                float x = (i - 1) * QuaterniusGridCell;
+                BuildWallVisual(parent, wallPrefab, new Vector3(x, 1.5f, centerZ + SectionHalfDepth), yRotationDegrees: 90f);
+                BuildWallVisual(parent, wallPrefab, new Vector3(x, 1.5f, centerZ - SectionHalfDepth), yRotationDegrees: -90f);
+
+                float z = centerZ + (i - 1) * QuaterniusGridCell;
+                BuildWallVisual(parent, wallPrefab, new Vector3(SectionHalfWidth, 1.5f, z), yRotationDegrees: 0f);
+                BuildWallVisual(parent, wallPrefab, new Vector3(-SectionHalfWidth, 1.5f, z), yRotationDegrees: 180f);
+            }
+        }
+
+        /// <summary>
+        /// One mount+panel pair. heightScale=3 maps the panel's native
+        /// 1m height to the room's 3m wall height. The panel is
+        /// recentered under the mount using the probe's measured
+        /// center=(2, 0.5, 0) scaled by (1, heightScale, 1), then the
+        /// mount itself is placed/rotated -- rotation happens around
+        /// the mount's own origin, which now coincides with the
+        /// panel's visual center, so it rotates in place correctly.
+        /// </summary>
+        private static void BuildWallVisual(Transform parent, GameObject wallPrefab, Vector3 position, float yRotationDegrees)
+        {
+            const float heightScale = 3f;
+            const float nativeCenterX = 2f;
+            const float nativeCenterY = 0.5f;
+
+            GameObject mount = new("WallVisualMount");
+            mount.transform.SetParent(parent, false);
+            mount.transform.localPosition = position;
+            mount.transform.localRotation = Quaternion.Euler(0f, yRotationDegrees, 0f);
+
+            GameObject panel = (GameObject)PrefabUtility.InstantiatePrefab(wallPrefab, mount.transform);
+            panel.name = "WallPanel";
+            panel.transform.localScale = new Vector3(1f, heightScale, 1f);
+            panel.transform.localPosition = new Vector3(-nativeCenterX, -nativeCenterY * heightScale, 0f);
         }
 
         private const string KenneyCorridorPath = "Assets/Art/Kenney_SpaceKit/Models/corridor.fbx";

@@ -12,6 +12,8 @@ namespace HullBreach.Gameplay
     /// </summary>
     public class KeypadConfirmButton : MonoBehaviour, IInteractable
     {
+        [SerializeField] private AudioClip _confirmClip;
+
         private CipherLockPuzzle _puzzle;
 
         private void Awake()
@@ -23,6 +25,10 @@ namespace HullBreach.Gameplay
 
         public bool CanInteract() => _puzzle != null && _puzzle.State != PuzzleState.Solved;
 
-        public void Interact(PlayerInteractor interactor) => _puzzle?.RequestSubmit();
+        public void Interact(PlayerInteractor interactor)
+        {
+            HullBreach.Audio.SfxPlayer.PlayOneShot(_confirmClip, transform.position);
+            _puzzle?.RequestSubmit();
+        }
     }
 }

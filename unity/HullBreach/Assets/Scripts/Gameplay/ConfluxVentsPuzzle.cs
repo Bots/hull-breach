@@ -30,6 +30,8 @@ namespace HullBreach.Gameplay
         [SerializeField] private float _consoleRevealRadius = 4f;
         [SerializeField] private Transform _consoleAnchor;
         [SerializeField] private Airlock _gatedAirlock;
+        [SerializeField] private AudioClip _solveClip;
+        [SerializeField] private AudioClip _failClip;
 
         /// <summary>
         /// The gated airlock is a SEPARATE NetworkObject, spawned
@@ -52,8 +54,33 @@ namespace HullBreach.Gameplay
         [Networked] public int NextExpectedIndex { get; private set; }
         [Networked] private PuzzleState _state { get; set; }
         [Networked] private TickTimer AttemptWindow { get; set; }
+        [Networked] private int FailCount { get; set; }
 
         public PuzzleState State => _state;
+
+        private PuzzleState _lastRenderedState;
+        private int _lastRenderedFailCount;
+
+        public override void Render()
+        {
+            // Everyone's copy of this NetworkBehaviour runs Render(),
+            // unlike OnSolve/OnFail/RPC_* which are authority-gated --
+            // so this is where "every client should hear this" audio
+            // belongs (see Airlock.ApplyVisual for the same pattern).
+            // FailCount is tracked separately from _state because
+            // OnFail() resets _state straight back to Idle in the same
+            // tick, so an Idle->Idle diff would never fire.
+            if (_state == PuzzleState.Solved && _lastRenderedState != PuzzleState.Solved)
+            {
+                HullBreach.Audio.SfxPlayer.PlayOneShot(_solveClip, transform.position);
+            }
+            if (FailCount != _lastRenderedFailCount)
+            {
+                HullBreach.Audio.SfxPlayer.PlayOneShot(_failClip, transform.position);
+            }
+            _lastRenderedState = _state;
+            _lastRenderedFailCount = FailCount;
+        }
 
         public override void Spawned()
         {
@@ -148,6 +175,7 @@ namespace HullBreach.Gameplay
             }
 
             AlarmBus.RaiseAlert(0.5f, transform.position);
+            FailCount++;
             RandomizeSequence();
             NextExpectedIndex = 0;
             _state = PuzzleState.Idle;

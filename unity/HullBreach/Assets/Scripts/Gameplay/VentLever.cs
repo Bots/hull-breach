@@ -17,6 +17,7 @@ namespace HullBreach.Gameplay
         [SerializeField] private Renderer _renderer;
         [SerializeField] private Color _idleColor = Color.gray;
         [SerializeField] private Color _pulledColor = Color.green;
+        [SerializeField] private AudioClip _pullClip;
 
         private ConfluxVentsPuzzle _puzzle;
 
@@ -41,6 +42,12 @@ namespace HullBreach.Gameplay
 
         public void Interact(PlayerInteractor interactor)
         {
+            // Local-feedback-only sound: only the interacting client's
+            // own click/raycast triggers this, so only they hear it --
+            // fine for immediate "my input registered" feedback, unlike
+            // the puzzle's own solve/fail cues which must reach every
+            // client (see ConfluxVentsPuzzle.Render).
+            HullBreach.Audio.SfxPlayer.PlayOneShot(_pullClip, transform.position);
             _puzzle?.RequestPull(_leverIndex);
         }
     }
