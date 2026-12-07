@@ -40,3 +40,22 @@ another repo.
 
 See `mem:suggested_commands` for the exact launch command for this
 project's Editor instance.
+
+**Camera.Render() to a RenderTexture segfaults unconditionally under
+`-batchmode -nographics` on this machine** -- tried with and without
+`-force-vulkan`, and with all scene lights' shadows disabled
+(`QualitySettings.shadows = ShadowQuality.Disable` plus per-light
+`shadows = LightShadows.None`); every variant crashed (SIGSEGV) at a
+different point in the render pipeline (shadow map job, then shader
+compiler launch). No Xvfb installed either. Conclusion: there is no
+way to get an actual rendered screenshot out of this machine's Unity
+in headless batchmode -- don't re-attempt this blind, it's a confirmed
+dead end, not a config that needs tuning. For verifying 3D art
+placement/orientation that can't be reasoned about from transform math
+alone, either ask the user to look in their live Editor GUI clone, or
+rely on `GetComponentInChildren<MeshFilter>().sharedMesh.bounds` /
+temporarily-instantiated `Renderer.bounds` (works fine in batchmode,
+no render needed) to get real asset dimensions and derive placement
+math from measured numbers instead of guessing -- this at least
+produces position/scale that's provably correct even when facing/
+orientation still needs a human's eyes.

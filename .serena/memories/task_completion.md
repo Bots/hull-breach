@@ -49,6 +49,22 @@ or SkillTreeUI.cs exist yet. Phase 2 sub-items 2.1/2.2 (paper layout
 design, real ProBuilder greybox) are still explicitly left to the
 user, same division of labor as before.
 
+Phase 8.3 (audio) and part of 8.4 (art) are now done: see
+Assets/Audio/ (CC0 Kenney SFX, LICENSE files included) wired into
+Airlock/puzzle/interactable scripts, and section rooms have real
+Quaternius wall/floor geometry (12x12, 4m grid) over the original
+primitive colliders. Door-open/close and puzzle-solve/fail SFX are
+wired through each NetworkBehaviour's Render() (diffing Networked
+state), not OnSolve/OnFail/RPC_* directly -- those run authority-only,
+so audio triggered there would only play for the state-authority peer.
+KNOWN GAP: AlarmSfxListener still subscribes directly to AlarmBus,
+which IS raised from OnFail() (authority-only) -- so the alarm stinger
+today only plays for the state-authority peer, unlike the solve/fail
+cues. KNOWN UNVERIFIED: wall panel visual facing (which side is the
+textured face) -- see `mem:environment/unity_setup` for why a
+screenshot-based check wasn't possible here and needs the user's live
+Editor GUI clone instead.
+
 IMPORTANT: there are TWO clones of this repo on disk --
 /home/bots/Work/hull-breach (where all dev/testing happens, dual-
 remote-synced) and /home/bots/hull-breach (the user's separate working
