@@ -141,4 +141,11 @@ meta-progression, or more room types.
 
 ## Status
 
-Design phase. No code yet.
+MVP in progress. Real Unity project at unity/HullBreach/: Phases 0-4 of
+docs/MVP_PLAN.md are done and automated-test-verified (player/
+movement/lobby, hand-built 5-section ship layout, comms degradation,
+all 3 puzzle room types wired into a playable lobby -> dive -> solve
+all 3 puzzles -> extraction loop). Phase 5 (Threat AI) and Phase 6
+(skill tree) have not started. See docs/MVP_PLAN.md for granular
+phase status and `.serena/memories/task_completion.md` for the exact
+automated-test coverage.
