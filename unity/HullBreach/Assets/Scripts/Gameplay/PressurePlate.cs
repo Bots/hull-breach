@@ -13,6 +13,7 @@ namespace HullBreach.Gameplay
     public class PressurePlate : MonoBehaviour
     {
         [SerializeField] private int _plateIndex;
+        [SerializeField] private AudioClip _stepClip;
 
         private DeadMansSwitchPuzzle _puzzle;
 
@@ -30,6 +31,7 @@ namespace HullBreach.Gameplay
         {
             if (_puzzle != null && other.GetComponentInParent<HullBreach.Player.PlayerController>() != null)
             {
+                HullBreach.Audio.SfxPlayer.PlayOneShot(_stepClip, transform.position);
                 _puzzle.RequestSetPlateOccupied(_plateIndex, true);
             }
         }

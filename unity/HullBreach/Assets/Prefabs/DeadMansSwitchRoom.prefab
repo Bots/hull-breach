@@ -71,6 +71,8 @@ MonoBehaviour:
   _syncWindowSeconds: 0.75
   _armedTimeoutSeconds: 30
   _gatedAirlock: {fileID: 0}
+  _solveClip: {fileID: 8300000, guid: be4f103a827855acca10c06c4cfd4863, type: 3}
+  _failClip: {fileID: 8300000, guid: be6c94d79f29aad348ae10307960c409, type: 3}
 --- !u!1 &3301180437303217638
 GameObject:
   m_ObjectHideFlags: 0
@@ -217,6 +219,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _plateIndex: 0
+  _stepClip: {fileID: 8300000, guid: 3c03c4ee340e1af42aaf449114a3c02f, type: 3}
 --- !u!1 &7168576654906618844
 GameObject:
   m_ObjectHideFlags: 0
@@ -363,6 +366,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _plateIndex: 1
+  _stepClip: {fileID: 8300000, guid: 3c03c4ee340e1af42aaf449114a3c02f, type: 3}
 --- !u!1 &7974146890398826909
 GameObject:
   m_ObjectHideFlags: 0
@@ -509,3 +513,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _plateIndex: 2
+  _stepClip: {fileID: 8300000, guid: 3c03c4ee340e1af42aaf449114a3c02f, type: 3}

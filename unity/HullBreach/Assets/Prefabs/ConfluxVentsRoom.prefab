@@ -127,6 +127,7 @@ MonoBehaviour:
   _renderer: {fileID: 2198529324441462663}
   _idleColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   _pulledColor: {r: 0, g: 1, b: 0, a: 1}
+  _pullClip: {fileID: 8300000, guid: 9856617a8c1c247b5b802f6cb28326af, type: 3}
 --- !u!1 &7018393858427784662
 GameObject:
   m_ObjectHideFlags: 0
@@ -200,6 +201,8 @@ MonoBehaviour:
   _consoleRevealRadius: 4
   _consoleAnchor: {fileID: 4115354422252779408}
   _gatedAirlock: {fileID: 0}
+  _solveClip: {fileID: 8300000, guid: be4f103a827855acca10c06c4cfd4863, type: 3}
+  _failClip: {fileID: 8300000, guid: be6c94d79f29aad348ae10307960c409, type: 3}
   _RequiredSequence: 
   _NextExpectedIndex: 0
 --- !u!1 &7569629306880056262
@@ -329,6 +332,7 @@ MonoBehaviour:
   _renderer: {fileID: 6639273988285820826}
   _idleColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   _pulledColor: {r: 0, g: 1, b: 0, a: 1}
+  _pullClip: {fileID: 8300000, guid: 9856617a8c1c247b5b802f6cb28326af, type: 3}
 --- !u!1 &7896706483702412834
 GameObject:
   m_ObjectHideFlags: 0
@@ -456,6 +460,7 @@ MonoBehaviour:
   _renderer: {fileID: 5370194189388227994}
   _idleColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   _pulledColor: {r: 0, g: 1, b: 0, a: 1}
+  _pullClip: {fileID: 8300000, guid: 9856617a8c1c247b5b802f6cb28326af, type: 3}
 --- !u!1 &8219987412936516401
 GameObject:
   m_ObjectHideFlags: 0

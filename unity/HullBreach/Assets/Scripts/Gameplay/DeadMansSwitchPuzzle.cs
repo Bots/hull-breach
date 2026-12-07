@@ -27,6 +27,8 @@ namespace HullBreach.Gameplay
         [SerializeField] private float _syncWindowSeconds = 0.75f;
         [SerializeField] private float _armedTimeoutSeconds = 30f;
         [SerializeField] private Airlock _gatedAirlock;
+        [SerializeField] private AudioClip _solveClip;
+        [SerializeField] private AudioClip _failClip;
 
         public void SetGatedAirlock(Airlock airlock) => _gatedAirlock = airlock;
 
@@ -39,8 +41,28 @@ namespace HullBreach.Gameplay
         [Networked] private int _releaseCount { get; set; }
         [Networked] private PuzzleState _state { get; set; }
         [Networked] private TickTimer ArmedTimeout { get; set; }
+        [Networked] private int FailCount { get; set; }
 
         public PuzzleState State => _state;
+
+        private PuzzleState _lastRenderedState;
+        private int _lastRenderedFailCount;
+
+        public override void Render()
+        {
+            // See ConfluxVentsPuzzle.Render for why this (not OnSolve/
+            // OnFail) is where "every client hears this" audio belongs.
+            if (_state == PuzzleState.Solved && _lastRenderedState != PuzzleState.Solved)
+            {
+                HullBreach.Audio.SfxPlayer.PlayOneShot(_solveClip, transform.position);
+            }
+            if (FailCount != _lastRenderedFailCount)
+            {
+                HullBreach.Audio.SfxPlayer.PlayOneShot(_failClip, transform.position);
+            }
+            _lastRenderedState = _state;
+            _lastRenderedFailCount = FailCount;
+        }
 
         public override void Spawned()
         {
@@ -184,6 +206,7 @@ namespace HullBreach.Gameplay
             }
 
             AlarmBus.RaiseAlert(0.5f, transform.position);
+            FailCount++;
             _releaseCount = 0;
             for (int i = 0; i < PlateCount; i++)
             {
