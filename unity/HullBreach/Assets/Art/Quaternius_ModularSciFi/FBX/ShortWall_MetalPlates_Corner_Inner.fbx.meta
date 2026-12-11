@@ -3,7 +3,12 @@ guid: 422b4733d1d3b4be6958e12d9e50748f
 ModelImporter:
   serializedVersion: 24000
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MI_Trim_02
+    second: {fileID: 2100000, guid: 456198ad24d3d21039e260529656f98c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
