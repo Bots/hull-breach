@@ -19,7 +19,18 @@ namespace HullBreach.Networking
 
         private void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(20, 20, 360, 400), GUI.skin.box);
+            // The pre-join state (Create Room / Join Room) only has
+            // ~170px of actual content, but this box used to be a fixed
+            // Rect(20, 20, 360, 400) regardless of state -- leaving a
+            // large empty-looking translucent area below the real
+            // buttons that LOOKS clickable but isn't. Confirmed via
+            // native-build mouse-event logging: reported clicks were
+            // landing well below "Create Room" at y~390-394 inside a
+            // box whose real content ends around y~150. Sizing the box
+            // to the actual state's content removes that dead zone.
+            bool inRoom = _connector != null && !string.IsNullOrEmpty(_connector.CurrentRoomCode);
+            float height = inRoom ? 300f : 170f;
+            GUILayout.BeginArea(new Rect(20, 20, 360, height), GUI.skin.box);
             GUILayout.Label("Hull Breach -- Lobby (debug UI)", EditorBoldLabel());
 
             if (_connector == null)

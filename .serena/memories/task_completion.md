@@ -84,3 +84,22 @@ master. .serena/memories/ edits count as code changes under this same
 PR flow: commit them on their own branch immediately, don't leave them
 uncommitted while doing anything else that might checkout/reset over
 them (see the serena-project-memories skill's pitfalls section).
+
+Fixed (PR #13): user-reported "I can't create a room" in the native
+build. A prior session had already left uncommitted diagnostic
+logging in `LobbyDebugUI` (`Update()` polling `Application.isFocused`,
+plus per-mouse-event `Debug.Log` in `OnGUI`) and a throwaway
+`Assets/Editor/DiagnosticBuilder.cs` (headless `BuildPlayer` to
+`/home/bots/hull-breach/.../hullbreach.x86_64`) used to capture real
+click coordinates from a native build, logged to
+`~/.config/unity3d/DefaultCompany/HullBreach/Player.log`. That log
+showed clicks landing at y~390-394 inside a `GUILayout.BeginArea`
+box that was a fixed `Rect(20, 20, 360, 400)` regardless of state,
+even though the pre-join content only occupies ~170px -- a large
+dead click zone below "Create Room"/"Join Room" that looked
+clickable but wasn't. Fix: size the box to the actual state's content
+(170px pre-join, 300px in-room). Diagnostic logging and
+`DiagnosticBuilder.cs` were removed once root-caused; don't recreate
+them unless a similar native-build-only input bug needs the same
+technique again. Re-verified LobbySmokeTestRunner and
+MvpLoopSmokeTestRunner both PASS after the cleanup, 0 `error CS`.
