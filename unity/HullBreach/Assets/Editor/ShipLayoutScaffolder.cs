@@ -3,6 +3,8 @@ using HullBreach.Gameplay;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace HullBreach.Editor
 {
@@ -359,10 +361,14 @@ namespace HullBreach.Editor
 
         /// <summary>
         /// Mounts a generated warning-sign texture flush against the
-        /// given wall as a flat double-sided quad (see
-        /// UnlitTransparentDoubleSided.shader -- facing direction on
-        /// these walls is unverified without a live render, so the
-        /// decal shader sidesteps the question by culling nothing).
+        /// given wall as a flat double-sided quad. Double-sided so
+        /// facing direction (unverified without a live render) is a
+        /// non-issue instead of something that needs checking per-
+        /// instance. Uses HDRP's stock HDRP/Unlit shader -- a custom
+        /// Built-in-RP CGPROGRAM shader used to do this
+        /// (UnlitTransparentDoubleSided.shader, retired by the HDRP
+        /// migration, see docs/HDRP_ART_UPGRADE_PLAN.md) but Built-in
+        /// shaders don't render under any Scriptable Render Pipeline.
         /// </summary>
         private static void BuildSignage(Transform parent, string texturePath, Vector3 position, float yRotationDegrees)
         {
@@ -384,16 +390,23 @@ namespace HullBreach.Editor
             quad.transform.localScale = new Vector3(signHeight * signAspectRatio, signHeight, 1f);
 
             Material material = new(Shader.Find(DecalShaderName));
-            material.mainTexture = texture;
+            material.mainTexture = texture; // [MainTexture] on HDRP/Unlit's _UnlitColorMap.
+            HDMaterial.SetSurfaceType(material, transparent: true);
+            // _DoubleSidedEnable/_CullMode: property names confirmed from HDRP/Unlit's
+            // own shipped shader source (Runtime/Material/Unlit/Unlit.shader) -- no
+            // public runtime setter exists for this one knob, unlike SetSurfaceType.
+            material.SetFloat("_DoubleSidedEnable", 1f);
+            material.SetFloat("_CullMode", (float)CullMode.Off);
             quad.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private static Material MakeMaterial(Color color)
         {
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit")
+            var material = new Material(Shader.Find("HDRP/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Lit")
                 ?? Shader.Find("Standard")
                 ?? Shader.Find("Legacy Shaders/Diffuse"));
-            material.color = color;
+            material.color = color; // [MainColor] on both HDRP/Lit's _BaseColor and URP/Standard's equivalents.
             return material;
         }
 
@@ -542,7 +555,7 @@ namespace HullBreach.Editor
         private const string SignAirlockPath = "Assets/Art/Generated/Decals/sign_airlock.png";
         private const string SignCipherLockPath = "Assets/Art/Generated/Decals/sign_cipherlock.png";
         private const string SignExtractionPath = "Assets/Art/Generated/Decals/sign_extraction.png";
-        private const string DecalShaderName = "HullBreach/UnlitTransparentDoubleSided";
+        private const string DecalShaderName = "HDRP/Unlit";
 
         /// <summary>
         /// Section rooms are now exactly 12x12 (3x3 Quaternius 4m grid
