@@ -49,6 +49,8 @@ namespace HullBreach.Editor
 
         public static void Run()
         {
+            EnsureVulkanOnLinux();
+
             if (PlayerSettings.colorSpace != ColorSpace.Linear)
             {
                 PlayerSettings.colorSpace = ColorSpace.Linear;
@@ -90,6 +92,40 @@ namespace HullBreach.Editor
             Debug.Log("[HDRP SETUP] Done. Check ProjectSettings/GraphicsSettings.asset for " +
                       "an HDRenderPipelineGlobalSettings reference -- if absent, open " +
                       "Window/Rendering/HDRP Wizard once in a live Editor and click \"Fix All\".");
+        }
+
+        /// <summary>
+        /// HDRP flat-out doesn't support OpenGLCore on Linux ("Platform
+        /// StandaloneLinux64 with graphics API OpenGLCore is not
+        /// supported with HDRP" -- thrown as a GUI error the moment the
+        /// Editor/Wizard touches it). Vulkan is HDRP's supported Linux
+        /// API; this pins it explicitly instead of relying on Unity's
+        /// "Auto Graphics API" default list, which still offers
+        /// OpenGLCore as a fallback entry on Linux.
+        /// </summary>
+        private static void EnsureVulkanOnLinux()
+        {
+            const BuildTarget target = BuildTarget.StandaloneLinux64;
+            var wanted = new[] { GraphicsDeviceType.Vulkan };
+
+            if (PlayerSettings.GetUseDefaultGraphicsAPIs(target))
+            {
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+                Debug.Log("[HDRP SETUP] Disabled 'Auto Graphics API' for Linux (was including unsupported OpenGLCore).");
+            }
+
+            GraphicsDeviceType[] current = PlayerSettings.GetGraphicsAPIs(target);
+            bool alreadyVulkanOnly = current.Length == 1 && current[0] == GraphicsDeviceType.Vulkan;
+            if (!alreadyVulkanOnly)
+            {
+                PlayerSettings.SetGraphicsAPIs(target, wanted);
+                Debug.Log("[HDRP SETUP] Set Linux Graphics APIs to Vulkan only (was: " +
+                          string.Join(", ", current) + ").");
+            }
+            else
+            {
+                Debug.Log("[HDRP SETUP] Linux Graphics APIs already Vulkan-only.");
+            }
         }
 
         /// <summary>
