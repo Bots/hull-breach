@@ -298,16 +298,62 @@ namespace HullBreach.Editor
             BuildFlickerLight(parent, new Vector3(SectionHalfWidth - 1.5f, 2.6f, centerZ - SectionHalfDepth + 1.5f));
         }
 
+        /// <summary>
+        /// The scene's default "Directional Light" (left over from
+        /// whenever this .unity file was first created, long before the
+        /// HDRP migration) has no HDAdditionalLightData -- same gap as
+        /// BuildFlickerLight had, see its comment. A ship corridor with
+        /// no windows to space has no real reason for a bright outdoor-
+        /// strength sun light either, so this both fixes the missing
+        /// HDRP component AND dials it down to a faint cool fill rather
+        /// than deleting it outright (keeps a hand-placed scene object
+        /// instead of assuming it's safe to remove).
+        /// </summary>
+        private static void FixSceneDirectionalLight()
+        {
+            GameObject directionalLightGo = GameObject.Find("Directional Light");
+            if (directionalLightGo == null)
+            {
+                return;
+            }
+
+            Light light = directionalLightGo.GetComponent<Light>();
+            if (light == null || light.type != LightType.Directional)
+            {
+                return;
+            }
+
+            HDAdditionalLightData hdLight = directionalLightGo.GetComponent<HDAdditionalLightData>();
+            if (hdLight == null)
+            {
+                hdLight = directionalLightGo.AddComponent<HDAdditionalLightData>();
+                HDAdditionalLightData.InitDefaultHDAdditionalLightData(hdLight);
+                Debug.Log("[SCAFFOLDER] Added missing HDAdditionalLightData to the scene's Directional Light.");
+            }
+
+            light.color = new Color(0.55f, 0.65f, 0.8f); // faint cool fill, not a sun -- there are no windows to space on this layout.
+            light.intensity = 0.3f; // Lux by default for directional -- deliberately near-dark, just enough to keep pure-black shadow faces from going fully unlit.
+            light.shadows = LightShadows.None;
+        }
+
         private static void BuildFlickerLight(Transform parent, Vector3 position)
         {
             GameObject lightGo = new("EmergencyLight");
             lightGo.transform.SetParent(parent, false);
             lightGo.transform.localPosition = position;
 
-            Light light = lightGo.AddComponent<Light>();
-            light.type = LightType.Point;
+            // HDRP needs the companion HDAdditionalLightData component to
+            // treat this as a real HDRP light at all -- a bare
+            // AddComponent<Light>() (what this used to do under Built-in
+            // RP) has no HDAdditionalLightData, so HDRP's light loop
+            // either ignores it or falls back to undefined defaults.
+            // GameObjectExtension.AddHDLight is HDRP's own official
+            // factory for this (Runtime/Scripting/GameObjectExtension.cs).
+            HDAdditionalLightData hdLight = lightGo.AddHDLight(LightType.Point);
+            Light light = lightGo.GetComponent<Light>(); // HDAdditionalLightData's own Light reference (legacyLight) is internal to the HDRP assembly; RequireComponent guarantees this sibling Light exists.
             light.color = new Color(1f, 0.55f, 0.2f); // amber emergency lighting, not clean white.
-            light.intensity = 1.2f;
+            light.lightUnit = LightUnit.Lumen;
+            light.intensity = 300f; // dimmer than HDRP's 600-lumen default point light -- this is meant to read as sparse/failing, not a fully-lit room.
             light.range = 7f;
             light.shadows = LightShadows.None; // real-time shadows from many small point lights would tank batchmode/low-end perf for a purely cosmetic effect.
 
@@ -415,6 +461,7 @@ namespace HullBreach.Editor
             NetworkObject puzzleRoomPrefab, NetworkObject cipherLockRoomPrefab, NetworkObject deadMansSwitchRoomPrefab)
         {
             var scene = EditorSceneManager.OpenScene("Assets/Scenes/Dive.unity");
+            FixSceneDirectionalLight();
 
             // Re-load by path AFTER the scene switch -- OpenScene can
             // fake-null references from before it (same reasoning as
@@ -654,6 +701,58 @@ namespace HullBreach.Editor
             BuildWall(corridor.transform, $"{name}_West", new Vector3(-1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length), visible: false);
 
             BuildCorridorVisuals(corridor.transform, centerZ, length);
+            BuildCorridorLighting(corridor.transform, centerZ, length);
+        }
+
+        /// <summary>
+        /// Ceiling strip lights every ~7m along the corridor -- cool
+        /// white, contrasting with the amber emergency lights in the
+        /// section rooms, to read as "the corridor's own working
+        /// lighting" rather than bleed from the rooms at either end.
+        /// One in three is left dead-dark (no Light component at all,
+        /// not even a dim one) -- a stretch of failed lighting reads as
+        /// more deliberately "abandoned" than every fixture glowing at
+        /// a uniform low level. Volumetric fog (DerelictAtmosphere) is
+        /// what actually makes these read as light shafts rather than
+        /// flat pools on the floor.
+        /// </summary>
+        private static void BuildCorridorLighting(Transform parent, float centerZ, float length)
+        {
+            float startZ = centerZ - length / 2f;
+            int lightCount = Mathf.Max(1, Mathf.RoundToInt(length / 7f));
+
+            for (int i = 0; i < lightCount; i++)
+            {
+                float t = (i + 0.5f) / lightCount;
+                float z = startZ + t * length;
+
+                if (i % 3 == 2)
+                {
+                    continue; // one in three fixtures is dead -- failed lighting, not uniform coverage.
+                }
+
+                GameObject lightGo = new($"CorridorLight_{i}");
+                lightGo.transform.SetParent(parent, false);
+                lightGo.transform.localPosition = new Vector3(0f, 2.7f, z);
+
+                HDAdditionalLightData hdLight = lightGo.AddHDLight(LightType.Point);
+                Light light = lightGo.GetComponent<Light>();
+                light.color = new Color(0.75f, 0.85f, 1f); // cool white/blue -- working fixture, contrasts with amber emergency lighting.
+                light.lightUnit = LightUnit.Lumen;
+                light.intensity = 250f;
+                light.range = 6f;
+                light.shadows = LightShadows.None; // same batchmode/perf reasoning as BuildFlickerLight -- many small cosmetic point lights, no real-time shadows.
+
+                if (i % 3 == 1)
+                {
+                    // Every third surviving fixture flickers instead of running clean -- a corridor that's ALL dead or ALL perfect both read wrong.
+                    LightFlicker flicker = lightGo.AddComponent<LightFlicker>();
+                    var so = new SerializedObject(flicker);
+                    so.FindProperty("_light").objectReferenceValue = light;
+                    so.FindProperty("_baseIntensity").floatValue = light.intensity;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
         }
 
         /// <summary>
