@@ -108,7 +108,7 @@ namespace HullBreach.Editor
             root.name = "TestButtonProp";
             root.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
             Renderer renderer = root.GetComponent<Renderer>();
-            renderer.sharedMaterial = MakeMaterial(Color.red);
+            renderer.sharedMaterial = MakeMaterial(Color.red, emissiveIntensity: 4f);
             root.AddComponent<NetworkObject>();
             TestButtonProp prop = root.AddComponent<TestButtonProp>();
             var so = new SerializedObject(prop);
@@ -129,7 +129,7 @@ namespace HullBreach.Editor
             doorPanel.name = "DoorPanel";
             doorPanel.transform.SetParent(root.transform, false);
             doorPanel.transform.localScale = new Vector3(4f, 3f, 0.3f);
-            doorPanel.GetComponent<Renderer>().sharedMaterial = MakeMaterial(allowDirectInteract ? new Color(0.9f, 0.6f, 0.1f) : new Color(0.6f, 0.1f, 0.6f));
+            doorPanel.GetComponent<Renderer>().sharedMaterial = MakeMaterial(allowDirectInteract ? new Color(0.9f, 0.6f, 0.1f) : new Color(0.6f, 0.1f, 0.6f), emissiveIntensity: 3f);
             BoxCollider blockingCollider = doorPanel.GetComponent<BoxCollider>();
 
             root.AddComponent<NetworkObject>();
@@ -161,7 +161,7 @@ namespace HullBreach.Editor
             console.transform.SetParent(root.transform, false);
             console.transform.localPosition = new Vector3(0f, 0.5f, 2f);
             console.transform.localScale = new Vector3(1.2f, 1f, 0.6f);
-            console.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.1f, 0.4f, 0.9f));
+            console.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.1f, 0.4f, 0.9f), emissiveIntensity: 3f);
 
             NetworkObject[] leverObjs = new NetworkObject[0]; // levers are plain children, not separate NetworkObjects -- see VentLever's own doc comment.
             for (int i = 0; i < 3; i++)
@@ -205,7 +205,7 @@ namespace HullBreach.Editor
             display.transform.SetParent(root.transform, false);
             display.transform.localPosition = new Vector3(0f, 1f, 2f);
             display.transform.localScale = new Vector3(2f, 1.2f, 0.3f);
-            display.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.8f, 0.2f, 0.2f));
+            display.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.8f, 0.2f, 0.2f), emissiveIntensity: 3f);
 
             for (int i = 0; i < CipherLockPuzzle.GlyphCount; i++)
             {
@@ -228,7 +228,7 @@ namespace HullBreach.Editor
             confirmButton.transform.SetParent(root.transform, false);
             confirmButton.transform.localPosition = new Vector3(2.5f, 0.75f, -2f);
             confirmButton.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
-            confirmButton.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.2f, 0.8f, 0.2f));
+            confirmButton.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.2f, 0.8f, 0.2f), emissiveIntensity: 4f);
             KeypadConfirmButton confirmScript = confirmButton.AddComponent<KeypadConfirmButton>();
             var confirmSo = new SerializedObject(confirmScript);
             confirmSo.FindProperty("_confirmClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(ConfirmButtonClipPath);
@@ -259,7 +259,7 @@ namespace HullBreach.Editor
                 plate.transform.SetParent(root.transform, false);
                 plate.transform.localPosition = new Vector3(-3f + i * 3f, 0.1f, 0f);
                 plate.transform.localScale = new Vector3(1.4f, 0.1f, 1.4f);
-                plate.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.9f, 0.8f, 0.1f));
+                plate.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.9f, 0.8f, 0.1f), emissiveIntensity: 3f);
 
                 BoxCollider trigger = plate.AddComponent<BoxCollider>();
                 trigger.isTrigger = true;
@@ -446,13 +446,59 @@ namespace HullBreach.Editor
             quad.GetComponent<Renderer>().sharedMaterial = material;
         }
 
-        private static Material MakeMaterial(Color color)
+        /// <summary>
+        /// A real PBR diamond-plate floor decal (HDRP/Lit, full
+        /// BaseColor+Normal+MaskMap -- see PbrMaterialUpgrade) at each
+        /// airlock threshold. A flat quad laid on the floor, not a real
+        /// raised grating mesh -- cheap and avoids adding a trip hazard
+        /// collider for a purely cosmetic floor marking.
+        /// </summary>
+        private static void BuildFloorGratingDecal(Transform parent, Vector3 position)
+        {
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(PbrMaterialUpgrade.FloorGratingMaterialPath);
+            if (material == null)
+            {
+                return; // PbrMaterialUpgrade hasn't been run in this checkout yet -- floor stays plain, still fully functional.
+            }
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "FloorGratingDecal";
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.SetParent(parent, false);
+            quad.transform.localPosition = position;
+            quad.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // lay flat, facing up.
+            quad.transform.localScale = new Vector3(2.8f, 2.8f, 1f); // just shy of the 3m-wide corridor/room footprint.
+            quad.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        /// <summary>
+        /// emissiveIntensity &gt; 0 makes the surface glow at
+        /// `color * emissiveIntensity` regardless of scene lighting --
+        /// HDRP/Lit's own _EmissiveColor property, read unconditionally
+        /// when no emissive map is assigned (confirmed in
+        /// LitBuiltinData.hlsl's GetEmissiveColor(surfaceData), the no-
+        /// map overload: `_EmissiveColor * lerp(1, baseColor, _AlbedoAffectEmissive)`,
+        /// no _EMISSIVE_COLOR_MAP keyword required). Used for the
+        /// colored indicator-light props (buttons, consoles, door
+        /// panels) so they read as powered sci-fi tech and actually
+        /// trigger DerelictAtmosphere's Bloom pass -- NOT used for the
+        /// plain gray structural props (levers, keypad slots), which
+        /// have no reason to glow.
+        /// </summary>
+        private static Material MakeMaterial(Color color, float emissiveIntensity = 0f)
         {
             var material = new Material(Shader.Find("HDRP/Lit")
                 ?? Shader.Find("Universal Render Pipeline/Lit")
                 ?? Shader.Find("Standard")
                 ?? Shader.Find("Legacy Shaders/Diffuse"));
             material.color = color; // [MainColor] on both HDRP/Lit's _BaseColor and URP/Standard's equivalents.
+
+            if (emissiveIntensity > 0f && material.HasProperty("_EmissiveColor"))
+            {
+                material.SetColor("_EmissiveColor", color * emissiveIntensity);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+
             return material;
         }
 
@@ -528,6 +574,21 @@ namespace HullBreach.Editor
             BuildSignage(root.transform, SignAirlockPath, new Vector3(0f, 1.8f, SectionAZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
             BuildSignage(root.transform, SignCipherLockPath, new Vector3(0f, 1.8f, SectionCZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
             BuildSignage(root.transform, SignExtractionPath, new Vector3(0f, 1.8f, SectionEZ - SectionHalfDepth + 0.05f), yRotationDegrees: 180f);
+
+            // HDRP migration Phase 3a (docs/HDRP_ART_UPGRADE_PLAN.md):
+            // a real PBR diamond-plate floor grating decal at every
+            // airlock threshold -- the classic "this is a hull
+            // breach/hazard transition point" sci-fi floor marking.
+            // Z positions reused from the airlock spawn points computed
+            // just below this block.
+            float airlock1FloorZ = SectionAZ + SectionHalfDepth + 0.5f;
+            float airlock2FloorZ = SectionBZ + SectionHalfDepth + 0.5f;
+            float airlock3FloorZ = SectionCZ + SectionHalfDepth + 0.5f;
+            float airlock4FloorZ = SectionDZ + SectionHalfDepth + 0.5f;
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock1FloorZ));
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock2FloorZ));
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock3FloorZ));
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock4FloorZ));
 
             // Ambient hum: one global 2D looping source, not per-section
             // 3D placement -- a real derelict ship would want localized
