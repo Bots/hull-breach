@@ -1,6 +1,9 @@
 # Tech Stack
 
 Unity 6000.0.85f2 + C#. Real project exists at unity/HullBreach/.
+Render pipeline: HDRP 17.0.4 (Linear color space, Vulkan-only on Linux --
+HDRP rejects OpenGLCore) on branch hdrp-migration-phase1 / PR #14;
+master is still Built-in RP until that merges.
 Networking (Photon Fusion2 + Voice2) IS imported and wired: App IDs in
 docs/PHOTON_SETUP.md, NetworkProjectConfig.fusion has PeerMode: 1
 (Multiple) for local multi-peer Play Mode testing, allowUnsafeCode: 1

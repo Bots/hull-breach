@@ -68,8 +68,12 @@ Editor GUI clone instead.
 IMPORTANT: there are TWO clones of this repo on disk --
 /home/bots/Work/hull-breach (where all dev/testing happens, dual-
 remote-synced) and /home/bots/hull-breach (the user's separate working
-copy, opened live in their Editor GUI for manual playtesting, last
-observed on master a few commits behind). NEVER run a batchmode Editor
+copy, opened live in their Editor GUI for manual playtesting; as of
+2026-12-13 on hdrp-migration-phase1, synced with origin -- don't assume,
+check `git status`). The user's clone has ONLY the `origin` remote (no
+`forgejo`), so pushes from it don't update the Forgejo mirror; LFS
+objects still go to Forgejo via .lfsconfig. Native Linux builds land
+in its unity/HullBreach/ folder and are gitignored there. NEVER run a batchmode Editor
 process against a path while a live GUI Editor is open on that SAME
 path -- two Unity processes writing the same Library/ cache
 concurrently corrupts it. Check `pgrep -af -i unity` first. The user's
@@ -157,9 +161,51 @@ were both auto-created by this process -- confirmed present and
 wired into ProjectSettings/GraphicsSettings.asset, no manual HDRP
 Wizard run needed. Re-verified LobbySmokeTestRunner and
 MvpLoopSmokeTestRunner both PASS after the full migration, 0
-`error CS`. Lighting/post-processing (Phase 2) and swapping in
-higher-fidelity art (Phase 3+) are explicitly NOT done -- next
-checkpoint is the user confirming in their live Editor clone that
-nothing renders magenta/broken before any of that starts (this
-machine's headless batchmode still can't screenshot to verify that
-part directly).
+`error CS`.
+
+HDRP status (branch hdrp-migration-phase1, PR #14, still OPEN, not
+merged to master): Phases 1-3 of docs/HDRP_ART_UPGRADE_PLAN.md are
+landed; Phase 4 (per-section integration) and 5 (audio) not started.
+- Phase 2 (b38b123): DerelictAtmosphere.cs builds the whole HDRP Volume
+  stack IN CODE at Awake (VisualEnvironment+GradientSky as ambient-only
+  sky, Fog, Exposure, Bloom, ColorAdjustments, Vignette) -- deliberately
+  no baked .asset profile, so it behaves the same in batchmode/Play/
+  builds. Tune lighting there (serialized fields), not via a scene/
+  asset Volume. Scaffolder lights use AddHDLight(); corridors have
+  their own ceiling fixtures (BuildCorridorLighting); the scene's
+  leftover Directional Light is a 0.3 lux fill.
+- Phase 3 (259791d): ambientCG CC0 PBR sets packed to HDRP MaskMap,
+  wired by Assets/Editor/PbrMaterialUpgrade.cs; emissive indicator
+  props via MakeMaterial(emissiveIntensity). Sources in
+  Assets/Art/Generated/Textures/SOURCES.md.
+- Near-black fix (a7a1c0a): Exposure -> AutomaticHistogram clamped
+  EV100 [0,7], ignoring darkest 40%/brightest 10%; brighter ambient
+  sky. Fixed the user-reported "everything black except the door
+  panel and dust motes" bug.
+- Window fix (175e10a): Assets/Editor/DevMachineWindowModeFix.cs forces
+  Windowed 1280x720 -- multi-monitor Hyprland fullscreen left the
+  backbuffer at the wrong size, offsetting every OnGUI click. Dev-box
+  workaround, revisit before a release build.
+VISUALLY UNVERIFIED by the user as of 2026-12-13: the Phase 2/3 look
+and the a7a1c0a exposure fix (they'd only seen the older black build).
+Next checkpoint is the user eyeballing Dive in their live Editor.
+
+HDRP lighting pitfalls (all hit for real, see `mem:environment/unity_setup` for why no screenshots):
+- Symptom "only emissive/unlit things visible, everything else black"
+  = exposure/light-unit problem, not materials. HDRP/Unlit base color
+  is NOT scaled by exposure (ShaderPassForwardUnlit uses
+  DeExposureMultiplier, normally 1); only emissive is. So signage,
+  particles and emissive panels stay visible while lit surfaces vanish.
+- Exposure values are absolute EV100: outdoor-ish values (~9+) render
+  interiors lit by a few hundred lumens essentially black. Interior
+  emergency lighting sits around EV100 0-3.
+- Punctual Light.intensity is stored in CANDELA internally whatever
+  Light.lightUnit says (lightUnit is display only). Set lumens with
+  LightUnitUtils.ConvertIntensity(light, lm, LightUnit.Lumen,
+  LightUnit.Candela). HDAdditionalLightData.legacyLight is internal --
+  use GetComponent<Light>() after AddHDLight().
+- Built-in RenderSettings.fog/ambient* are silently ignored by HDRP;
+  anything still writing them does nothing.
+- Intensity-based effects (LightFlicker) must scale relative to base
+  intensity: absolute offsets tuned for Built-in units (~1) are
+  invisible at candela scale (~25-60).

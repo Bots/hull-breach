@@ -46,3 +46,12 @@ crashlytics-build.properties
 # Mono crash dumps (produced if the Editor segfaults during batchmode
 # automated testing) -- debug-only, never meant to be committed.
 mono_crash.mem.*
+
+# Linux player builds saved into the project folder (build name
+# "hullbreach"), plus the Burst debug data Unity writes alongside them.
+/hullbreach.x86_64
+/hullbreach_Data/
+/UnityPlayer.so
+/libdecor-0.so.0
+/libdecor-cairo.so
+/*_BurstDebugInformation_DoNotShip/
