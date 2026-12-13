@@ -697,20 +697,32 @@ namespace HullBreach.Editor
                     float z = centerZ + (iz - 1) * QuaterniusGridCell;
                     GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(floorPrefab, parent);
                     tile.name = $"FloorVisual_{ix}_{iz}";
-                    tile.transform.localPosition = new Vector3(x, -0.5f, z);
+                    // y=0 = top of the walkable floor collider and bottom of the wall panels.
+                    // Platform_Metal is a zero-thickness plane, so anything lower leaves a
+                    // see-through gap under every wall.
+                    tile.transform.localPosition = new Vector3(x, 0f, z);
+
+                    // Ceiling: same tile flipped upside down (its only face points +Y, so
+                    // flipped it faces down into the room) at the top of the 3m walls.
+                    // Without it, looking up showed the dark ambient sky, which reads as black.
+                    GameObject ceiling = (GameObject)PrefabUtility.InstantiatePrefab(floorPrefab, parent);
+                    ceiling.name = $"CeilingVisual_{ix}_{iz}";
+                    ceiling.transform.localPosition = new Vector3(x, 3f, z);
+                    ceiling.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
                 }
             }
 
             // Walls: 3 segments per side, each a 4x4 cell. North/South run along world X and need the panel's
-            // local-Z length axis rotated 90 degrees onto world X; East/West run along world Z, no rotation.
-            // Facing (which side is the visible face) is unknown until checked with a real render -- see
-            // Tools/Hull Breach/Debug/Render Section Screenshot -- so this starts with no extra flip rotation
-            // and gets a 180-degree correction added per-side only if the screenshot shows a backface.
+            // local-Z length axis rotated 90 degrees onto world X; East/West run along world Z.
+            // Facing, measured from triangle winding (no render needed): the panel's ONLY visible face
+            // points along its local -X, and HDRP culls the back. Each rotation below turns local -X
+            // toward the room center (Unity: Euler(0,90,0) maps -X to +Z, Euler(0,-90,0) maps -X to -Z).
+            // Getting the sign wrong makes that wall invisible from inside the room.
             for (int i = 0; i < 3; i++)
             {
                 float x = (i - 1) * QuaterniusGridCell;
-                BuildWallVisual(parent, wallPrefab, new Vector3(x, 1.5f, centerZ + SectionHalfDepth), yRotationDegrees: 90f);
-                BuildWallVisual(parent, wallPrefab, new Vector3(x, 1.5f, centerZ - SectionHalfDepth), yRotationDegrees: -90f);
+                BuildWallVisual(parent, wallPrefab, new Vector3(x, 1.5f, centerZ + SectionHalfDepth), yRotationDegrees: -90f); // faces -Z, into the room
+                BuildWallVisual(parent, wallPrefab, new Vector3(x, 1.5f, centerZ - SectionHalfDepth), yRotationDegrees: 90f); // faces +Z, into the room
 
                 float z = centerZ + (i - 1) * QuaterniusGridCell;
                 BuildWallVisual(parent, wallPrefab, new Vector3(SectionHalfWidth, 1.5f, z), yRotationDegrees: 0f);
@@ -848,6 +860,23 @@ namespace HullBreach.Editor
                 if (i == segmentCount - 1 && endPrefab != null)
                 {
                     tile.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // flip the end cap to face the other direction
+                }
+            }
+
+            // The Kenney corridor mesh has no upward-facing floor (its floor slab only has a
+            // downward face), so from inside the corridor floor was see-through. Lay Quaternius
+            // floor tiles (4x4m, one +Y face) along it at the walkable height, squeezed to 3m wide.
+            GameObject floorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(QuaterniusFloorPath);
+            if (floorPrefab != null)
+            {
+                int floorTiles = Mathf.CeilToInt(length / QuaterniusGridCell);
+                float tileLength = length / floorTiles;
+                for (int i = 0; i < floorTiles; i++)
+                {
+                    GameObject floorTile = (GameObject)PrefabUtility.InstantiatePrefab(floorPrefab, parent);
+                    floorTile.name = $"CorridorFloorVisual_{i}";
+                    floorTile.transform.localPosition = new Vector3(0f, 0f, startZ + (i + 0.5f) * tileLength);
+                    floorTile.transform.localScale = new Vector3(3f / QuaterniusGridCell, 1f, tileLength / QuaterniusGridCell);
                 }
             }
         }

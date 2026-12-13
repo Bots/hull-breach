@@ -38,19 +38,25 @@ namespace HullBreach.Editor
             public readonly string NormalPath;
             public readonly string MaskMapPath;
             public readonly float TileScale;
+            public readonly float MaxMetallic;
 
-            public TextureSet(string folder, string prefix, float tileScale)
+            /// <param name="maxMetallic">Caps the MaskMap's metallic channel via HDRP/Lit's
+            /// _MetallicRemapMax. A fully metallic surface has no diffuse response and only
+            /// shows reflections. The ship has no reflection probes and its ambient sky is
+            /// deliberately dark, so a near-1.0 metallic map renders black.</param>
+            public TextureSet(string folder, string prefix, float tileScale, float maxMetallic = 1f)
             {
                 string dir = $"{TextureRoot}/{folder}";
                 ColorPath = $"{dir}/{prefix}_Color.jpg";
                 NormalPath = $"{dir}/{prefix}_Normal.jpg";
                 MaskMapPath = $"{dir}/{prefix}_MaskMap.png"; // packed locally (R=Metallic, G=AO, B=unused, A=Smoothness) -- ambientCG ships these as separate maps, HDRP/Lit wants one packed texture.
                 TileScale = tileScale;
+                MaxMetallic = maxMetallic;
             }
         }
 
         private static readonly TextureSet MetalWallPanel = new("MetalWallPanel", "MetalPlates017A_2K-JPG", 2f);
-        private static readonly TextureSet HullPlateWorn = new("HullPlateMetal_Worn", "MetalPlates013_2K-JPG", 2f);
+        private static readonly TextureSet HullPlateWorn = new("HullPlateMetal_Worn", "MetalPlates013_2K-JPG", 2f, maxMetallic: 0.3f); // MetalPlates013's metalness map averages ~0.91; uncapped, every metalDark surface rendered black.
         private static readonly TextureSet HazardStripe = new("HazardStripe_Generated", "HazardStripe_2K-JPG", 1f);
         private static readonly TextureSet FloorGrating = new("FloorGrating_DiamondPlate", "DiamondPlate009_2K-JPG", 1.5f);
 
@@ -142,6 +148,8 @@ namespace HullBreach.Editor
 
             material.SetTexture("_MaskMap", maskMap);
             material.EnableKeyword("_MASKMAP");
+            material.SetFloat("_MetallicRemapMin", 0f);
+            material.SetFloat("_MetallicRemapMax", set.MaxMetallic);
 
             // HDRP/Lit's own hidden helper property -- formula given directly in Lit.shader's
             // tooltip for _InvTilingScale: 2 / (abs(tileX) + abs(tileY)).
