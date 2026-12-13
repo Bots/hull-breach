@@ -3,6 +3,8 @@ using HullBreach.Gameplay;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace HullBreach.Editor
 {
@@ -106,7 +108,7 @@ namespace HullBreach.Editor
             root.name = "TestButtonProp";
             root.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
             Renderer renderer = root.GetComponent<Renderer>();
-            renderer.sharedMaterial = MakeMaterial(Color.red);
+            renderer.sharedMaterial = MakeMaterial(Color.red, emissiveIntensity: 4f);
             root.AddComponent<NetworkObject>();
             TestButtonProp prop = root.AddComponent<TestButtonProp>();
             var so = new SerializedObject(prop);
@@ -127,7 +129,7 @@ namespace HullBreach.Editor
             doorPanel.name = "DoorPanel";
             doorPanel.transform.SetParent(root.transform, false);
             doorPanel.transform.localScale = new Vector3(4f, 3f, 0.3f);
-            doorPanel.GetComponent<Renderer>().sharedMaterial = MakeMaterial(allowDirectInteract ? new Color(0.9f, 0.6f, 0.1f) : new Color(0.6f, 0.1f, 0.6f));
+            doorPanel.GetComponent<Renderer>().sharedMaterial = MakeMaterial(allowDirectInteract ? new Color(0.9f, 0.6f, 0.1f) : new Color(0.6f, 0.1f, 0.6f), emissiveIntensity: 3f);
             BoxCollider blockingCollider = doorPanel.GetComponent<BoxCollider>();
 
             root.AddComponent<NetworkObject>();
@@ -159,7 +161,7 @@ namespace HullBreach.Editor
             console.transform.SetParent(root.transform, false);
             console.transform.localPosition = new Vector3(0f, 0.5f, 2f);
             console.transform.localScale = new Vector3(1.2f, 1f, 0.6f);
-            console.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.1f, 0.4f, 0.9f));
+            console.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.1f, 0.4f, 0.9f), emissiveIntensity: 3f);
 
             NetworkObject[] leverObjs = new NetworkObject[0]; // levers are plain children, not separate NetworkObjects -- see VentLever's own doc comment.
             for (int i = 0; i < 3; i++)
@@ -203,7 +205,7 @@ namespace HullBreach.Editor
             display.transform.SetParent(root.transform, false);
             display.transform.localPosition = new Vector3(0f, 1f, 2f);
             display.transform.localScale = new Vector3(2f, 1.2f, 0.3f);
-            display.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.8f, 0.2f, 0.2f));
+            display.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.8f, 0.2f, 0.2f), emissiveIntensity: 3f);
 
             for (int i = 0; i < CipherLockPuzzle.GlyphCount; i++)
             {
@@ -226,7 +228,7 @@ namespace HullBreach.Editor
             confirmButton.transform.SetParent(root.transform, false);
             confirmButton.transform.localPosition = new Vector3(2.5f, 0.75f, -2f);
             confirmButton.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
-            confirmButton.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.2f, 0.8f, 0.2f));
+            confirmButton.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.2f, 0.8f, 0.2f), emissiveIntensity: 4f);
             KeypadConfirmButton confirmScript = confirmButton.AddComponent<KeypadConfirmButton>();
             var confirmSo = new SerializedObject(confirmScript);
             confirmSo.FindProperty("_confirmClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(ConfirmButtonClipPath);
@@ -257,7 +259,7 @@ namespace HullBreach.Editor
                 plate.transform.SetParent(root.transform, false);
                 plate.transform.localPosition = new Vector3(-3f + i * 3f, 0.1f, 0f);
                 plate.transform.localScale = new Vector3(1.4f, 0.1f, 1.4f);
-                plate.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.9f, 0.8f, 0.1f));
+                plate.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.9f, 0.8f, 0.1f), emissiveIntensity: 3f);
 
                 BoxCollider trigger = plate.AddComponent<BoxCollider>();
                 trigger.isTrigger = true;
@@ -296,16 +298,62 @@ namespace HullBreach.Editor
             BuildFlickerLight(parent, new Vector3(SectionHalfWidth - 1.5f, 2.6f, centerZ - SectionHalfDepth + 1.5f));
         }
 
+        /// <summary>
+        /// The scene's default "Directional Light" (left over from
+        /// whenever this .unity file was first created, long before the
+        /// HDRP migration) has no HDAdditionalLightData -- same gap as
+        /// BuildFlickerLight had, see its comment. A ship corridor with
+        /// no windows to space has no real reason for a bright outdoor-
+        /// strength sun light either, so this both fixes the missing
+        /// HDRP component AND dials it down to a faint cool fill rather
+        /// than deleting it outright (keeps a hand-placed scene object
+        /// instead of assuming it's safe to remove).
+        /// </summary>
+        private static void FixSceneDirectionalLight()
+        {
+            GameObject directionalLightGo = GameObject.Find("Directional Light");
+            if (directionalLightGo == null)
+            {
+                return;
+            }
+
+            Light light = directionalLightGo.GetComponent<Light>();
+            if (light == null || light.type != LightType.Directional)
+            {
+                return;
+            }
+
+            HDAdditionalLightData hdLight = directionalLightGo.GetComponent<HDAdditionalLightData>();
+            if (hdLight == null)
+            {
+                hdLight = directionalLightGo.AddComponent<HDAdditionalLightData>();
+                HDAdditionalLightData.InitDefaultHDAdditionalLightData(hdLight);
+                Debug.Log("[SCAFFOLDER] Added missing HDAdditionalLightData to the scene's Directional Light.");
+            }
+
+            light.color = new Color(0.55f, 0.65f, 0.8f); // faint cool fill, not a sun -- there are no windows to space on this layout.
+            light.intensity = 0.3f; // Lux by default for directional -- deliberately near-dark, just enough to keep pure-black shadow faces from going fully unlit.
+            light.shadows = LightShadows.None;
+        }
+
         private static void BuildFlickerLight(Transform parent, Vector3 position)
         {
             GameObject lightGo = new("EmergencyLight");
             lightGo.transform.SetParent(parent, false);
             lightGo.transform.localPosition = position;
 
-            Light light = lightGo.AddComponent<Light>();
-            light.type = LightType.Point;
+            // HDRP needs the companion HDAdditionalLightData component to
+            // treat this as a real HDRP light at all -- a bare
+            // AddComponent<Light>() (what this used to do under Built-in
+            // RP) has no HDAdditionalLightData, so HDRP's light loop
+            // either ignores it or falls back to undefined defaults.
+            // GameObjectExtension.AddHDLight is HDRP's own official
+            // factory for this (Runtime/Scripting/GameObjectExtension.cs).
+            HDAdditionalLightData hdLight = lightGo.AddHDLight(LightType.Point);
+            Light light = lightGo.GetComponent<Light>(); // HDAdditionalLightData's own Light reference (legacyLight) is internal to the HDRP assembly; RequireComponent guarantees this sibling Light exists.
             light.color = new Color(1f, 0.55f, 0.2f); // amber emergency lighting, not clean white.
-            light.intensity = 1.2f;
+            light.lightUnit = LightUnit.Lumen;
+            light.intensity = 300f; // dimmer than HDRP's 600-lumen default point light -- this is meant to read as sparse/failing, not a fully-lit room.
             light.range = 7f;
             light.shadows = LightShadows.None; // real-time shadows from many small point lights would tank batchmode/low-end perf for a purely cosmetic effect.
 
@@ -359,10 +407,14 @@ namespace HullBreach.Editor
 
         /// <summary>
         /// Mounts a generated warning-sign texture flush against the
-        /// given wall as a flat double-sided quad (see
-        /// UnlitTransparentDoubleSided.shader -- facing direction on
-        /// these walls is unverified without a live render, so the
-        /// decal shader sidesteps the question by culling nothing).
+        /// given wall as a flat double-sided quad. Double-sided so
+        /// facing direction (unverified without a live render) is a
+        /// non-issue instead of something that needs checking per-
+        /// instance. Uses HDRP's stock HDRP/Unlit shader -- a custom
+        /// Built-in-RP CGPROGRAM shader used to do this
+        /// (UnlitTransparentDoubleSided.shader, retired by the HDRP
+        /// migration, see docs/HDRP_ART_UPGRADE_PLAN.md) but Built-in
+        /// shaders don't render under any Scriptable Render Pipeline.
         /// </summary>
         private static void BuildSignage(Transform parent, string texturePath, Vector3 position, float yRotationDegrees)
         {
@@ -384,16 +436,69 @@ namespace HullBreach.Editor
             quad.transform.localScale = new Vector3(signHeight * signAspectRatio, signHeight, 1f);
 
             Material material = new(Shader.Find(DecalShaderName));
-            material.mainTexture = texture;
+            material.mainTexture = texture; // [MainTexture] on HDRP/Unlit's _UnlitColorMap.
+            HDMaterial.SetSurfaceType(material, transparent: true);
+            // _DoubleSidedEnable/_CullMode: property names confirmed from HDRP/Unlit's
+            // own shipped shader source (Runtime/Material/Unlit/Unlit.shader) -- no
+            // public runtime setter exists for this one knob, unlike SetSurfaceType.
+            material.SetFloat("_DoubleSidedEnable", 1f);
+            material.SetFloat("_CullMode", (float)CullMode.Off);
             quad.GetComponent<Renderer>().sharedMaterial = material;
         }
 
-        private static Material MakeMaterial(Color color)
+        /// <summary>
+        /// A real PBR diamond-plate floor decal (HDRP/Lit, full
+        /// BaseColor+Normal+MaskMap -- see PbrMaterialUpgrade) at each
+        /// airlock threshold. A flat quad laid on the floor, not a real
+        /// raised grating mesh -- cheap and avoids adding a trip hazard
+        /// collider for a purely cosmetic floor marking.
+        /// </summary>
+        private static void BuildFloorGratingDecal(Transform parent, Vector3 position)
         {
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit")
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(PbrMaterialUpgrade.FloorGratingMaterialPath);
+            if (material == null)
+            {
+                return; // PbrMaterialUpgrade hasn't been run in this checkout yet -- floor stays plain, still fully functional.
+            }
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "FloorGratingDecal";
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.SetParent(parent, false);
+            quad.transform.localPosition = position;
+            quad.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // lay flat, facing up.
+            quad.transform.localScale = new Vector3(2.8f, 2.8f, 1f); // just shy of the 3m-wide corridor/room footprint.
+            quad.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        /// <summary>
+        /// emissiveIntensity &gt; 0 makes the surface glow at
+        /// `color * emissiveIntensity` regardless of scene lighting --
+        /// HDRP/Lit's own _EmissiveColor property, read unconditionally
+        /// when no emissive map is assigned (confirmed in
+        /// LitBuiltinData.hlsl's GetEmissiveColor(surfaceData), the no-
+        /// map overload: `_EmissiveColor * lerp(1, baseColor, _AlbedoAffectEmissive)`,
+        /// no _EMISSIVE_COLOR_MAP keyword required). Used for the
+        /// colored indicator-light props (buttons, consoles, door
+        /// panels) so they read as powered sci-fi tech and actually
+        /// trigger DerelictAtmosphere's Bloom pass -- NOT used for the
+        /// plain gray structural props (levers, keypad slots), which
+        /// have no reason to glow.
+        /// </summary>
+        private static Material MakeMaterial(Color color, float emissiveIntensity = 0f)
+        {
+            var material = new Material(Shader.Find("HDRP/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Lit")
                 ?? Shader.Find("Standard")
                 ?? Shader.Find("Legacy Shaders/Diffuse"));
-            material.color = color;
+            material.color = color; // [MainColor] on both HDRP/Lit's _BaseColor and URP/Standard's equivalents.
+
+            if (emissiveIntensity > 0f && material.HasProperty("_EmissiveColor"))
+            {
+                material.SetColor("_EmissiveColor", color * emissiveIntensity);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+
             return material;
         }
 
@@ -402,6 +507,7 @@ namespace HullBreach.Editor
             NetworkObject puzzleRoomPrefab, NetworkObject cipherLockRoomPrefab, NetworkObject deadMansSwitchRoomPrefab)
         {
             var scene = EditorSceneManager.OpenScene("Assets/Scenes/Dive.unity");
+            FixSceneDirectionalLight();
 
             // Re-load by path AFTER the scene switch -- OpenScene can
             // fake-null references from before it (same reasoning as
@@ -468,6 +574,21 @@ namespace HullBreach.Editor
             BuildSignage(root.transform, SignAirlockPath, new Vector3(0f, 1.8f, SectionAZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
             BuildSignage(root.transform, SignCipherLockPath, new Vector3(0f, 1.8f, SectionCZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
             BuildSignage(root.transform, SignExtractionPath, new Vector3(0f, 1.8f, SectionEZ - SectionHalfDepth + 0.05f), yRotationDegrees: 180f);
+
+            // HDRP migration Phase 3a (docs/HDRP_ART_UPGRADE_PLAN.md):
+            // a real PBR diamond-plate floor grating decal at every
+            // airlock threshold -- the classic "this is a hull
+            // breach/hazard transition point" sci-fi floor marking.
+            // Z positions reused from the airlock spawn points computed
+            // just below this block.
+            float airlock1FloorZ = SectionAZ + SectionHalfDepth + 0.5f;
+            float airlock2FloorZ = SectionBZ + SectionHalfDepth + 0.5f;
+            float airlock3FloorZ = SectionCZ + SectionHalfDepth + 0.5f;
+            float airlock4FloorZ = SectionDZ + SectionHalfDepth + 0.5f;
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock1FloorZ));
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock2FloorZ));
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock3FloorZ));
+            BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock4FloorZ));
 
             // Ambient hum: one global 2D looping source, not per-section
             // 3D placement -- a real derelict ship would want localized
@@ -542,7 +663,7 @@ namespace HullBreach.Editor
         private const string SignAirlockPath = "Assets/Art/Generated/Decals/sign_airlock.png";
         private const string SignCipherLockPath = "Assets/Art/Generated/Decals/sign_cipherlock.png";
         private const string SignExtractionPath = "Assets/Art/Generated/Decals/sign_extraction.png";
-        private const string DecalShaderName = "HullBreach/UnlitTransparentDoubleSided";
+        private const string DecalShaderName = "HDRP/Unlit";
 
         /// <summary>
         /// Section rooms are now exactly 12x12 (3x3 Quaternius 4m grid
@@ -641,6 +762,58 @@ namespace HullBreach.Editor
             BuildWall(corridor.transform, $"{name}_West", new Vector3(-1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length), visible: false);
 
             BuildCorridorVisuals(corridor.transform, centerZ, length);
+            BuildCorridorLighting(corridor.transform, centerZ, length);
+        }
+
+        /// <summary>
+        /// Ceiling strip lights every ~7m along the corridor -- cool
+        /// white, contrasting with the amber emergency lights in the
+        /// section rooms, to read as "the corridor's own working
+        /// lighting" rather than bleed from the rooms at either end.
+        /// One in three is left dead-dark (no Light component at all,
+        /// not even a dim one) -- a stretch of failed lighting reads as
+        /// more deliberately "abandoned" than every fixture glowing at
+        /// a uniform low level. Volumetric fog (DerelictAtmosphere) is
+        /// what actually makes these read as light shafts rather than
+        /// flat pools on the floor.
+        /// </summary>
+        private static void BuildCorridorLighting(Transform parent, float centerZ, float length)
+        {
+            float startZ = centerZ - length / 2f;
+            int lightCount = Mathf.Max(1, Mathf.RoundToInt(length / 7f));
+
+            for (int i = 0; i < lightCount; i++)
+            {
+                float t = (i + 0.5f) / lightCount;
+                float z = startZ + t * length;
+
+                if (i % 3 == 2)
+                {
+                    continue; // one in three fixtures is dead -- failed lighting, not uniform coverage.
+                }
+
+                GameObject lightGo = new($"CorridorLight_{i}");
+                lightGo.transform.SetParent(parent, false);
+                lightGo.transform.localPosition = new Vector3(0f, 2.7f, z);
+
+                HDAdditionalLightData hdLight = lightGo.AddHDLight(LightType.Point);
+                Light light = lightGo.GetComponent<Light>();
+                light.color = new Color(0.75f, 0.85f, 1f); // cool white/blue -- working fixture, contrasts with amber emergency lighting.
+                light.lightUnit = LightUnit.Lumen;
+                light.intensity = 250f;
+                light.range = 6f;
+                light.shadows = LightShadows.None; // same batchmode/perf reasoning as BuildFlickerLight -- many small cosmetic point lights, no real-time shadows.
+
+                if (i % 3 == 1)
+                {
+                    // Every third surviving fixture flickers instead of running clean -- a corridor that's ALL dead or ALL perfect both read wrong.
+                    LightFlicker flicker = lightGo.AddComponent<LightFlicker>();
+                    var so = new SerializedObject(flicker);
+                    so.FindProperty("_light").objectReferenceValue = light;
+                    so.FindProperty("_baseIntensity").floatValue = light.intensity;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
         }
 
         /// <summary>

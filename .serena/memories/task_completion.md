@@ -103,3 +103,63 @@ clickable but wasn't. Fix: size the box to the actual state's content
 them unless a similar native-build-only input bug needs the same
 technique again. Re-verified LobbySmokeTestRunner and
 MvpLoopSmokeTestRunner both PASS after the cleanup, 0 `error CS`.
+
+HDRP migration Phase 1 done (see docs/HDRP_ART_UPGRADE_PLAN.md): the
+project now uses HDRP 17.0.4 instead of the Built-in RP (zero
+dependency on Unity's online package registry -- HDRP ships bundled
+as a BuiltInPackage with Editor 6000.0.85f2, so pinning
+"com.unity.render-pipelines.high-definition": "17.0.4" in
+Packages/manifest.json resolves locally). PlayerSettings.colorSpace
+is now Linear (HDRP requires it). `Assets/Editor/HDRPSetup.cs`
+(run via `-executeMethod HullBreach.Editor.HDRPSetup.Run`, idempotent,
+kept as permanent tooling not a throwaway) creates/assigns the
+HDRenderPipelineAsset and runs the official
+`Edit/Rendering/Materials/Convert All Built-in Materials to HDRP`
+upgrader via `EditorApplication.ExecuteMenuItem`.
+
+IMPORTANT PITFALL found the hard way: that official upgrader only
+scans real `.mat` files on disk (`AssetDatabase.FindAssets` with a
+`glob:"**/*.mat"` filter) -- it is blind to FBX-embedded materials,
+which is how 100% of the Kenney/Quaternius kit materials existed
+before this. `HDRPSetup.ExtractEmbeddedFbxMaterials()` extracts every
+embedded Material sub-asset under Assets/Art/ into a real `.mat` file
+first (mirrors the Model Importer's own "Extract Materials" button),
+THEN the upgrader runs. Also found the hard way:
+`AssetDatabase.IsForeignAsset(subAsset)` is `true` for EVERY sub-asset
+of an FBX (Mesh, Material, GameObject, Transform, all of them) --
+"foreign" means "produced by a non-native importer" (i.e. the FBX
+importer itself), not "already extracted to its own file". The
+correct embedded-vs-extracted signal is `AssetDatabase.IsSubAsset`.
+Don't reach for IsForeignAsset for this check again.
+
+HDRP's public runtime API for this stuff: `HDMaterial.SetSurfaceType
+(material, transparent: bool)` (namespace
+UnityEngine.Rendering.HighDefinition) is the one officially exposed
+setter and handles keyword/render-queue cleanup internally. There is
+NO equivalent public setter for double-sided -- set `_DoubleSidedEnable`
+and `_CullMode` (CullMode.Off) directly by property name; both
+confirmed from HDRP/Unlit's own shipped shader source
+(Runtime/Material/Unlit/Unlit.shader in the package). `.mainTexture`/
+`.color` on a Material still work normally on HDRP/Lit and HDRP/Unlit
+because their base-map/base-color properties carry `[MainTexture]`/
+`[MainColor]` attributes.
+
+Known loose end from the extraction step: several kit materials that
+shared the same name across different source FBX files (e.g. three
+different corridor pieces all embedding a material called "metal")
+extracted into separate numbered duplicates ("metal.mat", "metal
+1.mat", "metal 2.mat"...) instead of one shared material -- harmless
+for rendering today, but worth deduplicating before Phase 3 (new art
+kits) adds more material count. HDRenderPipelineGlobalSettings
+(Assets/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset)
+and the pipeline asset (Assets/Settings/HDRenderPipelineAsset.asset)
+were both auto-created by this process -- confirmed present and
+wired into ProjectSettings/GraphicsSettings.asset, no manual HDRP
+Wizard run needed. Re-verified LobbySmokeTestRunner and
+MvpLoopSmokeTestRunner both PASS after the full migration, 0
+`error CS`. Lighting/post-processing (Phase 2) and swapping in
+higher-fidelity art (Phase 3+) are explicitly NOT done -- next
+checkpoint is the user confirming in their live Editor clone that
+nothing renders magenta/broken before any of that starts (this
+machine's headless batchmode still can't screenshot to verify that
+part directly).
