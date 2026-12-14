@@ -20,6 +20,7 @@ GameObject:
   - component: {fileID: 2766989416965377826}
   - component: {fileID: 3970212835391802059}
   - component: {fileID: 5177820587782600214}
+  - component: {fileID: 3058138996996608314}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -75,7 +76,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 10303, guid: 0000000000000000f000000000000000, type: 0}
+  - {fileID: 2100000, guid: 73c176f402d2c2f4d929aa5da7585d17, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -282,6 +283,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6376dd7fc23b3764483a7349b58502e2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &3058138996996608314
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1143581898512384460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4579ae06e8e89eaedb12c572077ad785, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _clips:
+  - {fileID: 8300000, guid: 6b4b2bfd252e90ff78cc2df3c8107afe, type: 3}
+  - {fileID: 8300000, guid: acf0af5a55271551c84384cb829e43b6, type: 3}
+  - {fileID: 8300000, guid: bdf35ce1c852890878b8f8d77b05e31b, type: 3}
+  - {fileID: 8300000, guid: caa923683ab77c7cfa30516c2f84de58, type: 3}
+  _crouchSpeed: 1.75
+  _sprintSpeed: 6
+  _crouchStride: 0.55
+  _sprintStride: 1.1
+  _crouchVolume: 0.15
+  _sprintVolume: 0.9
+  _teleportThreshold: 2
 --- !u!1 &6170365474635718433
 GameObject:
   m_ObjectHideFlags: 0
