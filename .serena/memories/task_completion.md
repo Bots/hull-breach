@@ -163,9 +163,12 @@ Wizard run needed. Re-verified LobbySmokeTestRunner and
 MvpLoopSmokeTestRunner both PASS after the full migration, 0
 `error CS`.
 
-HDRP status (branch hdrp-migration-phase1, PR #14, still OPEN, not
-merged to master): Phases 1-3 of docs/HDRP_ART_UPGRADE_PLAN.md are
-landed; Phase 4 (per-section integration) and 5 (audio) not started.
+HDRP status (all on master as of 2026-12-14): Phases 1-4 of
+docs/HDRP_ART_UPGRADE_PLAN.md are merged (PRs #14, #16, #17) and the
+user has checked the look in their live Editor. Phase 5 (audio) not
+started; the Phase 3 "replace the low-poly kits with higher-fidelity
+models" swap was never done -- geometry is still Kenney/Quaternius
+with CC0 PBR textures, and props are primitives.
 - Phase 2 (b38b123): DerelictAtmosphere.cs builds the whole HDRP Volume
   stack IN CODE at Awake (VisualEnvironment+GradientSky as ambient-only
   sky, Fog, Exposure, Bloom, ColorAdjustments, Vignette) -- deliberately
@@ -186,9 +189,32 @@ landed; Phase 4 (per-section integration) and 5 (audio) not started.
   Windowed 1280x720 -- multi-monitor Hyprland fullscreen left the
   backbuffer at the wrong size, offsetting every OnGUI click. Dev-box
   workaround, revisit before a release build.
-VISUALLY UNVERIFIED by the user as of 2026-12-13: the Phase 2/3 look
-and the a7a1c0a exposure fix (they'd only seen the older black build).
-Next checkpoint is the user eyeballing Dive in their live Editor.
+- Black/see-through fix (PR #16): MetalPlates013 capped at 0.3
+  metallic via `_MetallicRemapMax` (TextureSet.MaxMetallic in
+  PbrMaterialUpgrade); north/south room walls turned to face inward;
+  room floors raised to y=0; room ceilings added; corridor floor
+  tiles added.
+- Phase 4 section look pass (PR #17): doorways (2.4m wide, 2.2m tall)
+  in room walls wherever a corridor joins, collision AND visuals;
+  corridors use open tube segments all the way (corridor_end.fbx is a
+  closed cap -- don't reintroduce it). Each section has a SectionTheme
+  in ShipLayoutScaffolder (light colour, accent strips/doorway frames,
+  flicker strength, props): A amber lockers/crates, B teal pipes/floor
+  vents, C blue server racks, D red hazard floor/debris, E green
+  hazard border/beacons. Props stay out of the puzzle area (about
+  |x|<3.5, |z|<2.5 from room centre; 4m for the extraction zone) and
+  the doorway lanes. Signs moved to x=3.6 beside the doorways.
+
+Geometry facts measured from triangle data (use these, don't re-guess):
+- Quaternius ShortWall_MetalPlates_Straight: one face only, local -X;
+  native 4m long (local Z) x 1m tall, pivot offset to centre (2,0.5,0).
+  Platform_Metal: one face, +Y, 4x4m. Unity Quad faces -Z.
+- Kenney corridor.fbx (1m cube unit, placed x3 in X/Y at y=-0.5): no
+  upward floor face; inner walls at x=+/-1.2m, inner ceiling 2.2m,
+  outer top 2.5m. End rims sit exactly in the room wall plane, so
+  doorway panels are pulled 2cm into the room to avoid z-fighting.
+- Front face of a triangle (a,b,c) is Cross(b-a, c-a). Euler(0,90,0)
+  maps -X to +Z; Euler(0,-90,0) maps -X to -Z.
 
 HDRP lighting pitfalls (all hit for real, see `mem:environment/unity_setup` for why no screenshots):
 - Symptom "only emissive/unlit things visible, everything else black"
