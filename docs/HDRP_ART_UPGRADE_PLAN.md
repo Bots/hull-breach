@@ -86,6 +86,10 @@ phase until the current one has been eyeballed.
 
 ## Phase 4 -- per-section integration + polish
 
+**Done 2026-12-14 (PRs #16, #17):** doorways, per-section themes and
+props, and the wall facing fix. The new-kit wiring below never happened
+because Phase 3's model swap was skipped (textures only).
+
 - Wire the new kit into `ShipLayoutScaffolder` section-by-section,
   re-verify `ClarityCalculator`/puzzle room visuals aren't obscured by
   denser/higher-fidelity geometry.
