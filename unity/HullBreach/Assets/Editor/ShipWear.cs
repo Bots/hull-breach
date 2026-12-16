@@ -14,7 +14,7 @@ namespace HullBreach.Editor
     /// rebuild comes out the same, but no two rooms get the same layout.
     /// Decal art comes from tools/generate_textures.py (grime job).
     /// </summary>
-    internal static class ShipWear
+    internal static partial class ShipWear
     {
         private const string MeshDir = "Assets/Art/Generated/ShipKit/Meshes";
 
@@ -202,6 +202,7 @@ namespace HullBreach.Editor
             }
 
             BuildCables(root, $"Cables_Room_{letter}", cables);
+            DamageRoom(root, cz, letter, northDoor, southDoor, r);
         }
 
         internal static void WeatherCorridor(Transform corridor, string name, float cz, float length, float half, float wallTop, float ceiling)
@@ -289,6 +290,7 @@ namespace HullBreach.Editor
             }
 
             BuildCables(root, $"Cables_{name}", cables);
+            DamageCorridor(root, name, z0, z1, half, wallTop, r);
         }
 
         /// <summary>

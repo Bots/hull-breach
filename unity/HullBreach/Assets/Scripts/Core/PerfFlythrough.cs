@@ -16,7 +16,7 @@ namespace HullBreach.Core
         private const float StartZ = -4f;
         private const float EndZ = 164f;
         private const float Speed = 4f; // m/s, a brisk walk
-        private const float Warmup = 3f;
+        private const float Warmup = 6f; // spent turning a full circle, so first-sight shader/texture loads in A don't land in the numbers
 
         private readonly List<(float z, float ms)> _samples = new();
         private Camera _cam;
@@ -60,11 +60,15 @@ namespace HullBreach.Core
             }
         }
 
+        private static readonly float[] ShotZ = { -3f, 2f, 20f, 38f, 42f, 78f, 118f, 158f };
+        private int _shot;
+
         private void Update()
         {
             _t += Time.unscaledDeltaTime;
             if (_t < Warmup)
             {
+                transform.SetPositionAndRotation(new Vector3(0.4f, 1.65f, StartZ), Quaternion.Euler(0f, _t / Warmup * 360f, 0f));
                 return;
             }
 
@@ -73,6 +77,14 @@ namespace HullBreach.Core
             float yaw = Mathf.Sin(_t * 0.6f) * 35f;
             transform.SetPositionAndRotation(new Vector3(0.4f, 1.65f, z), Quaternion.Euler(0f, yaw, 0f));
             _samples.Add((z, Time.unscaledDeltaTime * 1000f));
+
+            // -hbshot <dir>: also save a frame in each room, to check effects that only render in the player.
+            int si = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-hbshot");
+            if (si >= 0 && _shot < ShotZ.Length && z >= ShotZ[_shot])
+            {
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.Environment.GetCommandLineArgs()[si + 1], $"run_{_shot}.png"));
+                _shot++;
+            }
 
             if (z >= EndZ)
             {

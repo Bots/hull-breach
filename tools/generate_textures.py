@@ -742,11 +742,102 @@ def grime():
     print("wrote", len(jobs), "grime decals")
 
 
+# ---------------------------------------------------------------- damage
+# Replacement panels in mismatched paint, dents and scratches (normal-map decals).
+
+def patch_panel(seed, colour, bare=False):
+    """A panel swapped out at some point and painted whatever was in the locker. 1m x 0.62m."""
+    global rng
+    rng = np.random.default_rng(seed)
+    h, w = 160, 256
+    y = np.linspace(0, 1, h)[:, None]
+    x = np.linspace(0, 1, w)[None, :]
+    tone = fbm((h, w), 30, 5)
+    c = np.ones((h, w, 3)) * np.array(colour, float) * (0.82 + 0.3 * tone)[..., None]
+    if bare:
+        brushed = fbm((h, w), 8, 3, stretch=(1.0, 0.05))
+        c *= (0.85 + 0.3 * brushed)[..., None]
+    # darker overspray at the edges, where the roller didn't reach
+    edge = 1 - _smooth(0, 0.06, x) * _smooth(0, 0.06, 1 - x) * _smooth(0, 0.08, y) * _smooth(0, 0.08, 1 - y)
+    c *= (1 - 0.35 * edge)[..., None]
+    alpha = np.full((h, w), 0.9)
+    img = Image.fromarray(np.dstack([c, alpha * 255]).clip(0, 255).astype(np.uint8), "RGBA")
+    return weather(img, 0.25 if not bare else 0.1, 25)
+
+
+def _height_decal(height, mask, strength, name):
+    n = normal_from_height(height, strength)
+    Image.fromarray(n, "RGB").save(os.path.join(OUT, f"decal_{name}_Normal.png"), optimize=True)
+    # albedo carries only the opacity; colour is a faint darkening in case albedo is ever enabled
+    a = np.dstack([np.full(mask.shape + (3,), 40.0), np.clip(mask, 0, 1) * 255])
+    Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA").save(os.path.join(OUT, f"decal_{name}.png"), optimize=True)
+
+
+def dent(seed):
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    yy, xx = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    h = np.zeros((n, n))
+    for _ in range(rng.integers(2, 5)):
+        cx, cy = rng.normal(0, 0.25, 2)
+        rx, ry = rng.uniform(0.15, 0.4, 2)
+        h -= np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)) * rng.uniform(0.6, 1.0)
+    # a crease where the plate folded
+    ang = rng.uniform(0, np.pi)
+    d = xx * np.cos(ang) + yy * np.sin(ang)
+    h -= np.exp(-(d / 0.03) ** 2) * np.exp(-((xx * np.sin(ang) - yy * np.cos(ang)) / 0.45) ** 2) * 0.5
+    h += (fbm((n, n), 6, 3) - 0.5) * 0.05
+    mask = (1 - _smooth(0.55, 0.95, np.sqrt(xx * xx + yy * yy))) * 0.9
+    _height_decal(h * 6, mask, 6.0, f"dent_{seed % 10}")
+
+
+def scratches(seed):
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    yy, xx = np.mgrid[0:1:n * 1j, 0:1:n * 1j]
+    h = np.zeros((n, n))
+    bright = np.zeros((n, n))
+    for _ in range(rng.integers(12, 30)):
+        x0, y0 = rng.uniform(0.1, 0.9, 2)
+        ang = rng.normal(0.15, 0.35)  # mostly horizontal: carts and boots along the wall
+        L = rng.uniform(0.08, 0.5)
+        dx, dy = np.cos(ang), np.sin(ang)
+        t = np.clip((xx - x0) * dx + (yy - y0) * dy, 0, L)
+        dist = np.hypot(xx - (x0 + t * dx), yy - (y0 + t * dy))
+        line = np.exp(-(dist / rng.uniform(0.0015, 0.004)) ** 2)
+        h -= line
+        bright = np.maximum(bright, line)
+    mask = np.clip(bright * 1.2, 0, 1) * _edge_fade(n, n, 0.1, 0.1)
+    _height_decal(h * 2, mask, 3.0, f"scratch_{seed % 10}")
+
+
+def damage():
+    for i, (col, bare) in enumerate([((118, 64, 48), False), ((92, 100, 86), False), ((62, 64, 68), False),
+                                      ((156, 156, 152), True), ((150, 128, 70), False)]):
+        patch_panel(990 + i, col, bare).save(os.path.join(OUT, f"decal_patch_{i}.png"), optimize=True)
+    for i in range(3):
+        dent(1000 + i)
+    for i in range(2):
+        scratches(1010 + i)
+    # the void behind a ceiling panel that dropped: near-black with a soft lip
+    global rng
+    rng = np.random.default_rng(1020)
+    h, w = 160, 256
+    lip = _smooth(0, 0.08, np.linspace(0, 1, w))[None, :] * _smooth(0, 0.08, np.linspace(1, 0, w))[None, :]
+    lip = lip * _smooth(0, 0.12, np.linspace(0, 1, h))[:, None] * _smooth(0, 0.12, np.linspace(1, 0, h))[:, None]
+    c = 6 + 14 * fbm((h, w), 20, 3)
+    Image.fromarray(np.dstack([c, c, c * 1.05, (0.75 + 0.25 * lip) * 255]).clip(0, 255).astype(np.uint8), "RGBA").save(
+        os.path.join(OUT, "decal_hole_0.png"), optimize=True)
+    print("wrote damage decals")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime"]
+    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime", "damage"]
     jobs = {"hull": hull_panel, "deck": deck_plate, "struct": structural, "grate": grate, "light": light_panel,
-            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime}
+            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime, "damage": damage}
     for j in only:
         jobs[j]()
 
