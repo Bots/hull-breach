@@ -291,10 +291,204 @@ namespace HullBreach.Editor
             BuildCables(root, $"Cables_{name}", cables);
         }
 
+        /// <summary>
+        /// Loose junk on the deck: plates and fasteners that shook loose, a wall panel pulled off
+        /// and leant against the wall, a cable trailing across the floor. Runs after the room is
+        /// dressed so it can stay clear of every collider, and out of the puzzle area in the
+        /// middle of the room and the door lanes (puzzles spawn at runtime). Visual only: no colliders.
+        /// </summary>
+        internal static void ScatterDebris(Transform section, float cz, char letter, bool northDoor, bool southDoor, float centreHalfZ)
+        {
+            const float half = ShipInteriorKit.RoomInner;
+            Physics.SyncTransforms();
+            var r = new System.Random(letter * 4099 + 3);
+            var root = new GameObject("Debris").transform;
+            root.SetParent(section, false);
+            var boxes = new List<(Vector3 c, Vector3 size, Quaternion rot, int mat)>();
+
+            bool Clear(Vector3 c, Vector3 size, Quaternion rot)
+            {
+                float ax = Mathf.Abs(c.x), az = Mathf.Abs(c.z - cz);
+                if ((ax < 3.8f && az < centreHalfZ + 0.3f) || ax > half - 0.1f || az > half - 0.1f)
+                {
+                    return false;
+                }
+
+                if (ax < 2.3f && az > half - 2.2f && ((c.z > cz && northDoor) || (c.z < cz && southDoor)))
+                {
+                    return false;
+                }
+
+                // Test from just above the deck so the floor itself never counts.
+                Vector3 ext = new(size.x / 2f + 0.06f, Mathf.Max(size.y, 0.3f) / 2f, size.z / 2f + 0.06f);
+                foreach (Collider col in Physics.OverlapBox(new Vector3(c.x, 0.06f + ext.y, c.z), ext, rot))
+                {
+                    if (!col.isTrigger)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            Vector3 NearWall(char wall, float along, float dist) => wall switch
+            {
+                'N' => new Vector3(along, 0f, cz + half - dist),
+                'S' => new Vector3(along, 0f, cz - half + dist),
+                'E' => new Vector3(half - dist, 0f, cz + along),
+                _ => new Vector3(-half + dist, 0f, cz + along),
+            };
+
+            // Clusters of shaken-loose plates and fasteners.
+            int clusters = 2 + r.Next(3);
+            for (int c = 0; c < clusters; c++)
+            {
+                char wall = "NSEW"[r.Next(4)];
+                Vector3 centre = NearWall(wall, Range(r, -5f, 5f), Range(r, 0.4f, 1.6f));
+                int items = 3 + r.Next(5);
+                for (int i = 0; i < items; i++)
+                {
+                    bool bolt = r.NextDouble() < 0.4;
+                    Vector3 size = bolt
+                        ? new Vector3(Range(r, 0.02f, 0.04f), Range(r, 0.02f, 0.035f), Range(r, 0.05f, 0.09f))
+                        : new Vector3(Range(r, 0.12f, 0.5f), Range(r, 0.008f, 0.02f), Range(r, 0.08f, 0.35f));
+                    Vector3 pos = centre + new Vector3(Range(r, -0.7f, 0.7f), size.y / 2f + 0.002f, Range(r, -0.7f, 0.7f));
+                    Quaternion rot = Quaternion.Euler(Range(r, -3f, 3f), Range(r, 0f, 360f), Range(r, -3f, 3f));
+                    if (Clear(pos, size, rot))
+                    {
+                        boxes.Add((pos, size, rot, bolt ? 0 : r.Next(3)));
+                    }
+                }
+            }
+
+            // A wall panel that came away, leant against the wall it came off.
+            for (int tries = 0; tries < 8 && r.NextDouble() < 0.85; tries++)
+            {
+                char wall = "NSEW"[r.Next(4)];
+                Vector3 n = wall switch { 'N' => Vector3.back, 'S' => Vector3.forward, 'E' => Vector3.left, _ => Vector3.right };
+                float h = Range(r, 1.0f, 1.3f), w = Range(r, 0.8f, 1.0f), t = 0.025f;
+                float lean = Range(r, 12f, 22f);
+                float foot = h * Mathf.Sin(lean * Mathf.Deg2Rad);
+                Vector3 baseAt = NearWall(wall, Range(r, -4.8f, 4.8f), 0.06f);
+                Vector3 centre = baseAt + n * (foot / 2f + t) + Vector3.up * (h * Mathf.Cos(lean * Mathf.Deg2Rad) / 2f);
+                Quaternion rot = Quaternion.LookRotation(-n) * Quaternion.Euler(lean, 0f, 0f);
+                Vector3 testAt = baseAt + n * (foot / 2f + 0.2f);
+                if (Clear(testAt, new Vector3(w, 0.6f, foot), Quaternion.LookRotation(-n)))
+                {
+                    boxes.Add((centre, new Vector3(w, h, t), rot, 1));
+                    // the dark bay it came out of
+                    ShipInteriorKit.Decal(root, "decal_grime_oil_0", baseAt - n * 0.06f + Vector3.up * Range(r, 1.4f, 1.8f), Into(wall), new Vector2(w * 0.9f, h * 0.7f), 0.4f, null, 0.1f);
+                    break;
+                }
+            }
+
+            BuildBoxes(root, $"Debris_Room_{letter}", boxes);
+
+            // A cable trailing across the deck from the wall.
+            var tubes = new List<(System.Func<float, Vector3> P, float radius)>();
+            for (int tries = 0; tries < 6; tries++)
+            {
+                char wall = "EW"[r.Next(2)];
+                Vector3 start = NearWall(wall, Range(r, -4.5f, 4.5f), 0.15f);
+                Vector3 dir = wall == 'E' ? Vector3.left : Vector3.right;
+                dir = Quaternion.Euler(0f, Range(r, -35f, 35f), 0f) * dir;
+                Vector3 side = Vector3.Cross(Vector3.up, dir);
+                float len = Range(r, 1.2f, 2.2f), amp = Range(r, 0.1f, 0.3f), waves = Range(r, 0.8f, 1.8f), rad = Range(r, 0.014f, 0.022f);
+                Vector3 P(float u) => start + dir * (len * u) + side * (Mathf.Sin(u * Mathf.PI * waves) * amp) + Vector3.up * rad;
+                bool ok = true;
+                for (float u = 0.2f; u <= 1f && ok; u += 0.2f)
+                {
+                    ok = Clear(P(u), new Vector3(0.1f, 0.05f, 0.1f), Quaternion.identity);
+                }
+
+                if (ok)
+                {
+                    tubes.Add((P, rad));
+                    break;
+                }
+            }
+
+            BuildTubes(root, $"Debris_Cable_{letter}", tubes);
+        }
+
+        private static void BuildBoxes(Transform parent, string assetName, List<(Vector3 c, Vector3 size, Quaternion rot, int mat)> boxes)
+        {
+            if (boxes.Count == 0)
+            {
+                return;
+            }
+
+            Material[] mats = { ShipInteriorKit.Structural, ShipInteriorKit.Hull, ShipInteriorKit.HullDark };
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var tris = new List<int>[] { new(), new(), new() };
+            Vector3[] normals = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+            foreach ((Vector3 c, Vector3 size, Quaternion rot, int mat) in boxes)
+            {
+                foreach (Vector3 fn in normals)
+                {
+                    // two axes spanning the face, ordered so the winding faces outward
+                    Vector3 a1 = Mathf.Abs(fn.y) > 0.5f ? Vector3.right : Vector3.up;
+                    Vector3 a2 = Vector3.Cross(fn, a1);
+                    Vector3 S(Vector3 d) => Vector3.Scale(d, size * 0.5f);
+                    int start = v.Count;
+                    Vector3[] corners = { S(fn - a1 - a2), S(fn + a1 - a2), S(fn + a1 + a2), S(fn - a1 + a2) };
+                    foreach (Vector3 k in corners)
+                    {
+                        Vector3 world = c + rot * k;
+                        v.Add(world);
+                        n.Add(rot * fn);
+                        uv.Add(new Vector2(Vector3.Dot(world, rot * a1), Vector3.Dot(world, rot * a2)));
+                    }
+
+                    // a1 x a2 = fn, so (k0,k1,k2) has its cross product pointing out of the face
+                    tris[mat].AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+                }
+            }
+
+            var mesh = new Mesh { name = assetName };
+            mesh.SetVertices(v);
+            mesh.SetNormals(n);
+            mesh.SetUVs(0, uv);
+            mesh.subMeshCount = 3;
+            for (int i = 0; i < 3; i++)
+            {
+                mesh.SetTriangles(tris[i], i);
+            }
+
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            string path = $"{MeshDir}/{assetName}.asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(path) != null)
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+
+            AssetDatabase.CreateAsset(mesh, path);
+            var go = new GameObject("Debris");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+        }
+
         /// <summary>Round cable with smooth normals, hung as a parabola between its ends.</summary>
         private static void BuildCables(Transform parent, string assetName, List<(Vector3 a, Vector3 b, float sag, float radius)> cables)
         {
-            if (cables.Count == 0)
+            var curves = new List<(System.Func<float, Vector3> P, float radius)>();
+            foreach ((Vector3 a, Vector3 b, float sag, float radius) in cables)
+            {
+                curves.Add((u => Vector3.Lerp(a, b, u) + Vector3.down * (sag * 4f * u * (1f - u)), radius));
+            }
+
+            BuildTubes(parent, assetName, curves);
+        }
+
+        /// <summary>Round tubes with smooth normals along arbitrary curves (u in 0..1).</summary>
+        private static void BuildTubes(Transform parent, string assetName, List<(System.Func<float, Vector3> P, float radius)> curves)
+        {
+            if (curves.Count == 0)
             {
                 return;
             }
@@ -304,9 +498,8 @@ namespace HullBreach.Editor
             var n = new List<Vector3>();
             var uv = new List<Vector2>();
             var t = new List<int>();
-            foreach ((Vector3 a, Vector3 b, float sag, float radius) in cables)
+            foreach ((System.Func<float, Vector3> P, float radius) in curves)
             {
-                Vector3 P(float u) => Vector3.Lerp(a, b, u) + Vector3.down * (sag * 4f * u * (1f - u));
                 int start = v.Count;
                 for (int i = 0; i <= segs; i++)
                 {

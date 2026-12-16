@@ -811,6 +811,11 @@ namespace HullBreach.Editor
             BuildEmergencyLighting(section.transform, centerZ, theme);
             BuildDustMotes(section.transform, centerZ);
             BuildSectionDressing(section.transform, centerZ, theme);
+            if (_kit)
+            {
+                ShipWear.ScatterDebris(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5), northDoor, southDoor,
+                    theme.Dressing == SectionDressing.Extraction ? 4f : 2.5f);
+            }
 
             // A bare 12x12x3 m metal room: short, bright reflections. Reverb zones are spheres,
             // so full strength covers the floor and it fades out through the doorways.
