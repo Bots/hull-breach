@@ -128,9 +128,9 @@ namespace HullBreach.Editor
                     {
                         if (t.name != "ValveDrop" || n >= 3) continue;
                         Bounds b = t.GetComponentInChildren<Renderer>().bounds;
-                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) b.Encapsulate(rr.bounds);
+                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) if (!(rr is ParticleSystemRenderer)) b.Encapsulate(rr.bounds);
                         float side = Mathf.Sign(b.center.x);
-                        views.Add(($"pipes_valve_{n++}", new Vector3(b.center.x - side * 2.6f, 1.7f, b.center.z - 1.6f), new Vector3(b.center.x, 1.6f, b.center.z + 0.3f)));
+                        views.Add(($"pipes_valve_{n++}", new Vector3(b.center.x - side * 2.4f, 1.6f, b.center.z - 1.4f), new Vector3(b.center.x, 0.7f, b.center.z + 0.2f)));
                     }
 
                     views.Add(("pipes_corridor", new Vector3(-0.6f, 1.1f, 12f), new Vector3(1.35f, 0.5f, 17f)));
