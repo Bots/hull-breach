@@ -1,0 +1,120 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace HullBreach.Editor
+{
+    /// <summary>
+    /// Dev tool: renders fixed viewpoints of the Dive scene to PNGs so art
+    /// changes can be reviewed without opening the Editor GUI. Run with
+    /// -batchmode (WITHOUT -nographics -- the GPU is needed) and
+    /// -executeMethod HullBreach.Editor.ScreenshotCapture.CaptureAll.
+    /// Output: Screenshots/ next to the project folder (gitignored).
+    /// </summary>
+    public static class ScreenshotCapture
+    {
+        private const string ScenePath = "Assets/Scenes/Dive.unity";
+
+        private static readonly (string name, Vector3 pos, Vector3 lookAt)[] Views =
+        {
+            ("A_spawn", new Vector3(-3.2f, 1.65f, -3.4f), new Vector3(2f, 1.2f, 4f)),
+            ("A_to_corridor", new Vector3(0f, 1.65f, -3f), new Vector3(0f, 1.4f, 10f)),
+            ("corridor_AB", new Vector3(0f, 1.6f, 9f), new Vector3(0f, 1.4f, 30f)),
+            ("B_vents", new Vector3(4.5f, 1.65f, 35.5f), new Vector3(-2f, 1.2f, 44f)),
+            ("C_cipher", new Vector3(-4.5f, 1.65f, 75.5f), new Vector3(2f, 1.2f, 84f)),
+            ("D_deadman", new Vector3(4.5f, 1.65f, 115.5f), new Vector3(-2f, 1.0f, 124f)),
+            ("E_extraction", new Vector3(-4.5f, 1.65f, 155.5f), new Vector3(2f, 1.0f, 164f)),
+            ("A_window", new Vector3(-1.5f, 1.65f, 0.5f), new Vector3(6f, 1.7f, -2.5f)),
+            ("B_puzzle", new Vector3(1.5f, 1.65f, 35.2f), new Vector3(0f, 0.8f, 42f)),
+            ("C_puzzle", new Vector3(-1.2f, 1.65f, 75.3f), new Vector3(0f, 1f, 82f)),
+            ("D_plates", new Vector3(3f, 1.75f, 115.5f), new Vector3(-0.5f, 0.2f, 120f)),
+            ("door_AB", new Vector3(0.6f, 1.65f, 3.2f), new Vector3(0f, 1.3f, 8f)),
+        };
+
+        [MenuItem("Tools/Hull Breach/Debug/Capture Screenshots")]
+        public static void CaptureAll()
+        {
+            int exitCode = 0;
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Screenshots"));
+                Directory.CreateDirectory(outDir);
+
+                // The game builds its post/fog volume in Awake, which doesn't run in edit mode.
+                var atmosphere = Object.FindFirstObjectByType<HullBreach.Gameplay.DerelictAtmosphere>();
+                GameObject volumeGo = null;
+                if (atmosphere != null)
+                {
+                    volumeGo = new GameObject("ScreenshotVolume");
+                    var vol = volumeGo.AddComponent<UnityEngine.Rendering.Volume>();
+                    vol.isGlobal = true;
+                    vol.profile = atmosphere.BuildProfile();
+                }
+
+                // Doors and puzzle rooms are network-spawned at runtime by DiveSceneBootstrap;
+                // place them where it would so they show up in the shots.
+                var spawned = new System.Collections.Generic.List<GameObject>();
+                var bootstrap = Object.FindFirstObjectByType<HullBreach.Gameplay.DiveSceneBootstrap>();
+                if (bootstrap != null)
+                {
+                    var so = new SerializedObject(bootstrap);
+                    SerializedProperty it = so.GetIterator();
+                    while (it.NextVisible(true))
+                    {
+                        if (it.propertyType != SerializedPropertyType.ObjectReference || !it.name.EndsWith("Prefab")) continue;
+                        SerializedProperty pos = so.FindProperty(it.name.Replace("Prefab", "SpawnPosition"));
+                        if (pos == null || it.objectReferenceValue == null) continue;
+                        var prefabGo = ((Component)it.objectReferenceValue).gameObject;
+                        var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefabGo);
+                        inst.transform.position = pos.vector3Value;
+                        spawned.Add(inst);
+                    }
+                }
+
+                var go = new GameObject("ScreenshotCamera");
+                var cam = go.AddComponent<Camera>();
+                go.AddComponent<HDAdditionalCameraData>().antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+                cam.fieldOfView = 75f;
+                cam.nearClipPlane = 0.05f;
+                cam.farClipPlane = 200f;
+
+                const int w = 1600, h = 900;
+                var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                cam.targetTexture = rt;
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+
+                string only = System.Environment.GetEnvironmentVariable("HB_SHOT");
+                foreach (var v in Views)
+                {
+                    if (!string.IsNullOrEmpty(only) && !v.name.Contains(only)) continue;
+                    go.transform.position = v.pos;
+                    go.transform.LookAt(v.lookAt);
+                    // Several frames so auto-exposure, TAA and volumetric history settle.
+                    for (int i = 0; i < 60; i++) cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(outDir, v.name + ".png"), tex.EncodeToPNG());
+                    Debug.Log($"[ScreenshotCapture] wrote {v.name}.png");
+                }
+
+                cam.targetTexture = null;
+                Object.DestroyImmediate(go);
+                if (volumeGo != null) Object.DestroyImmediate(volumeGo);
+                foreach (var g in spawned) Object.DestroyImmediate(g);
+                rt.Release();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                exitCode = 1;
+            }
+
+            if (Application.isBatchMode) EditorApplication.Exit(exitCode);
+        }
+    }
+}

@@ -129,6 +129,10 @@ namespace HullBreach.Editor
             cameraPivot.transform.SetParent(root.transform, false);
             cameraPivot.transform.localPosition = new Vector3(0f, 1.6f, 0f);
             Camera cam = cameraPivot.AddComponent<Camera>();
+            cam.nearClipPlane = 0.05f;
+            // Temporal AA: stops the panel seams, grating and thin rails from shimmering.
+            var hdCam = cameraPivot.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+            hdCam.antialiasing = UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
             cameraPivot.AddComponent<AudioListener>();
 
             PlayerController controller = root.AddComponent<PlayerController>();
