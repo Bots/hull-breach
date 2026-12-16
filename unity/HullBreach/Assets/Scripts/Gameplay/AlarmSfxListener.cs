@@ -36,7 +36,9 @@ namespace HullBreach.Gameplay
 
         private void OnAlert(float amount, Vector3 sourcePosition)
         {
-            HullBreach.Audio.SfxPlayer.PlayOneShot(_alarmClip, sourcePosition);
+            // A ship alarm should carry well past the room it went off in (that's the point of it),
+            // so it gets a much longer range than ordinary one-shots.
+            HullBreach.Audio.SfxPlayer.PlayOneShot(_alarmClip, sourcePosition, minDistance: 4f, maxDistance: 60f);
         }
     }
 }

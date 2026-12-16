@@ -138,6 +138,19 @@ namespace HullBreach.Editor
             PlayerItemUser itemUser = root.AddComponent<PlayerItemUser>();
             root.AddComponent<VoiceNetworkObject>();
 
+            // Footsteps: four generated metal-deck variants (tools/generate_audio.py).
+            PlayerFootsteps footsteps = root.AddComponent<PlayerFootsteps>();
+            var footstepsSo = new SerializedObject(footsteps);
+            SerializedProperty clips = footstepsSo.FindProperty("_clips");
+            clips.arraySize = 4;
+            for (int i = 0; i < 4; i++)
+            {
+                clips.GetArrayElementAtIndex(i).objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/SFX/footstep_metal_{i + 1:00}.ogg");
+            }
+
+            footstepsSo.ApplyModifiedPropertiesWithoutUndo();
+
             // Phase 3.4: Speaker lives as a CHILD of the player's own
             // NetworkObject, not a separate prefab -- VoiceNetworkObject.
             // SetupSpeaker() checks GetComponentsInChildren<Speaker>()

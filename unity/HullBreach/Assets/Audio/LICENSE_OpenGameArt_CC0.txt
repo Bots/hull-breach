@@ -1,0 +1,20 @@
+These clips in Assets/Audio/SFX come from OpenGameArt.org under CC0 1.0
+(public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/).
+No attribution is required; credits kept here for provenance.
+Each was converted to mono 44.1kHz Ogg Vorbis, trimmed of leading/trailing
+silence and loudness-normalized. Downloaded 2026-12-14.
+
+door_open.ogg      qubodup-DoorOpen03    "Door Open, Door Close Set" by qubodup
+                   https://opengameart.org/content/door-open-door-close-set
+door_close.ogg     qubodup-DoorClose04   same set as above
+lever_pull.ogg     clank1.wav            "Mechanical Sounds" by BMacZero
+                   https://opengameart.org/content/mechanical-sounds
+plate_step.ogg     thud3.wav             "Metal Impact Sounds" by BMacZero
+                   https://opengameart.org/content/metal-impact-sounds
+alarm_stinger.ogg  alarm.ogg             "Short alarm" by yd
+                   https://opengameart.org/content/short-alarm
+puzzle_solve.ogg   power_up_sound_v1.ogg "Power-Up Sound Effects" by Spring Spring
+                   https://opengameart.org/content/power-up-sound-effects
+
+All other SFX are Kenney (see the LICENSE_Kenney*.txt files) or generated
+by tools/generate_audio.py (footstep_metal_*, Ambient/amb_*).
