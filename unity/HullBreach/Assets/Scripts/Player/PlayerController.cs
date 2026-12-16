@@ -35,8 +35,14 @@ namespace HullBreach.Player
         [SerializeField] private float _minPitch = -80f;
         [SerializeField] private float _maxPitch = 80f;
 
+        private const float Gravity = 20f;
+        private const float EyeBelowTop = 0.2f;
+
         private CharacterController _controller;
         private float _pitch;
+
+        /// <summary>Fall speed. Networked so resimulated ticks fall identically.</summary>
+        [Networked] private float VerticalVelocity { get; set; }
 
         /// <summary>True while crouched -- Phase 4/5 (noise/visibility checks) will want to read this.</summary>
         public bool IsCrouching { get; private set; }
@@ -115,11 +121,22 @@ namespace HullBreach.Player
             IsSprinting = wantsSprint;
 
             _controller.height = Mathf.MoveTowards(_controller.height, wantsCrouch ? _crouchHeight : _standHeight, Runner.DeltaTime * 4f);
+            // Keep the capsule's feet on the root so crouching shrinks it from the top, and the
+            // eyes ride just under the top of the capsule.
+            _controller.center = new Vector3(0f, _controller.height * 0.5f, 0f);
+            if (_cameraPivot != null)
+            {
+                Vector3 eye = _cameraPivot.localPosition;
+                eye.y = _controller.height - EyeBelowTop;
+                _cameraPivot.localPosition = eye;
+            }
 
             float speed = wantsCrouch ? _crouchSpeed : (wantsSprint ? _sprintSpeed : _walkSpeed);
 
             Vector3 moveDir = transform.right * input.MoveDirection.x + transform.forward * input.MoveDirection.y;
-            _controller.Move(moveDir * speed * Runner.DeltaTime);
+            // Gravity: without it the player floated at the 1m spawn height, eyes up at the ceiling.
+            VerticalVelocity = _controller.isGrounded ? -2f : VerticalVelocity - Gravity * Runner.DeltaTime;
+            _controller.Move((moveDir * speed + Vector3.up * VerticalVelocity) * Runner.DeltaTime);
         }
 
         private void Update()

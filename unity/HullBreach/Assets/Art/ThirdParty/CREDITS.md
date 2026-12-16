@@ -1,0 +1,21 @@
+# Third-party art
+
+All assets in this folder are **CC0 (public domain)**: no attribution required, credited here anyway.
+
+## Poly Haven (https://polyhaven.com), CC0
+Textures (2K JPG), `PolyHaven/Textures/`:
+metal_plate, metal_plate_02, blue_metal_plate, rusty_metal_sheet, green_metal_rust
+
+These are layered into the procedural ship kit by `tools/generate_textures.py`.
+
+Models (1K FBX), `PolyHaven/Models/`:
+mounted_fluorescent_lights, industrial_caged_sconce, modular_industrial_pipes_01,
+modular_airduct_rectangular_01, modular_electric_cables, power_box_01, utility_box_01,
+utility_box_02, metal_tool_chest, fire_alarm, korean_fire_extinguisher_01,
+security_camera_01, vintage_spacecraft_instrument, old_military_compressor,
+portable_generator, worn_metal_rack
+
+## ambientCG (https://ambientcg.com), CC0
+`AmbientCG/MetalWalkway013/`: MetalWalkway013 (2K JPG)
+
+Downloaded 2026-12-15.

@@ -106,7 +106,8 @@ namespace HullBreach.Networking
                 return;
             }
 
-            Vector3 spawnPos = new(player.RawEncoded % 5 * 2f, 1f, 0f);
+            // Feet on the deck (the CharacterController's base is the root). Slightly above so it doesn't start embedded.
+            Vector3 spawnPos = new(player.RawEncoded % 5 * 2f, 0.05f, 0f);
 
             NetworkObject spawned = runner.Spawn(
                 _playerPrefab,
