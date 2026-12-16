@@ -816,6 +816,10 @@ namespace HullBreach.Editor
                 ShipWear.ScatterDebris(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5), northDoor, southDoor,
                     theme.Dressing == SectionDressing.Extraction ? 4f : 2.5f);
             }
+            if (_kit)
+            {
+                BotsoneBranding.BrandRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5));
+            }
 
             // A bare 12x12x3 m metal room: short, bright reflections. Reverb zones are spheres,
             // so full strength covers the floor and it fades out through the doorways.
@@ -1411,6 +1415,7 @@ namespace HullBreach.Editor
                 char to = (char)('A' + Mathf.RoundToInt((centerZ + length / 2f + SectionHalfDepth) / (2f * SectionHalfDepth + CorridorLength)));
                 ShipInteriorKit.BuildCorridor(corridor.transform, name, centerZ, length, DoorwayHalfWidth, DoorwayHeight,
                     Color.white, Color.white, to, Mathf.RoundToInt(centerZ));
+                BotsoneBranding.BrandCorridor(corridor.transform, centerZ, length);
             }
             else
             {

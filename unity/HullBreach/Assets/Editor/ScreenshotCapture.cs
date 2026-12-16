@@ -31,6 +31,9 @@ namespace HullBreach.Editor
             ("C_puzzle", new Vector3(-1.2f, 1.65f, 75.3f), new Vector3(0f, 1f, 82f)),
             ("D_plates", new Vector3(3f, 1.75f, 115.5f), new Vector3(-0.5f, 0.2f, 120f)),
             ("door_AB", new Vector3(0.6f, 1.65f, 3.2f), new Vector3(0f, 1.3f, 8f)),
+            ("brand_poster", new Vector3(-3.5f, 1.65f, 1.1f), new Vector3(-5.85f, 1.65f, 1.1f)),
+            ("brand_logo", new Vector3(3.6f, 1.65f, -2f), new Vector3(4.2f, 1.8f, -5.85f)),
+            ("brand_stencil", new Vector3(-0.6f, 1.5f, 15f), new Vector3(1.35f, 1.4f, 15f)),
         };
 
         [MenuItem("Tools/Hull Breach/Debug/Capture Screenshots")]
