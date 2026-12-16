@@ -489,7 +489,7 @@ namespace HullBreach.Editor
 
         /// <summary>Round tubes with smooth normals along arbitrary curves (u in 0..1).</summary>
         private static GameObject BuildTubes(Transform parent, string assetName, List<(System.Func<float, Vector3> P, float radius)> curves,
-            Material material = null, string objectName = "Cables", int segs = 16, int sides = 7, float tip = 1f)
+            Material material = null, string objectName = "Cables", int segs = 16, int sides = 7, float tip = 1f, float vScale = 1f)
         {
             if (curves.Count == 0)
             {
@@ -522,7 +522,7 @@ namespace HullBreach.Editor
                         Vector3 dir = Mathf.Cos(ang) * side + Mathf.Sin(ang) * up;
                         v.Add(p + dir * radius * Mathf.Lerp(1f, tip, u));
                         n.Add(dir);
-                        uv.Add(new Vector2(k / (float)sides, u));
+                        uv.Add(new Vector2(k / (float)sides, u * vScale));
                     }
                 }
 

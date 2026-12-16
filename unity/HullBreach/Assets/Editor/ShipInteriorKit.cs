@@ -582,13 +582,7 @@ namespace HullBreach.Editor
                 }
             }
 
-            // Conduit runs under the chamfer on both side walls, with clamps at each rib.
-            foreach (float s in new[] { -1f, 1f })
-            {
-                mb.Box(new Vector3(s * (w - 0.2f), 2.62f, cz), new Vector3(0.12f, 0.12f, 2f * w), _hullDark);
-                mb.Box(new Vector3(s * (w - 0.38f), 2.7f, cz), new Vector3(0.16f, 0.16f, 2f * w), _structural);
-                mb.Box(new Vector3(s * (w - 0.12f), 0.5f, cz), new Vector3(0.08f, 0.1f, 2f * w), _rubber);
-            }
+            // Conduit runs under the chamfer: ShipWear.PipeRoom lays them once the props are in.
 
             // Ceiling light housings between beams.
             // Old tubes drift apart: every fixture gets its own colour temperature and output, a
@@ -996,8 +990,6 @@ namespace HullBreach.Editor
             // Conduits low on both walls, and a cable tray on the ceiling.
             foreach (float s in new[] { -1f, 1f })
             {
-                mb.Box(new Vector3(s * (CorridorHalf - 0.08f), 0.42f, cz), new Vector3(0.1f, 0.1f, length), _hullDark);
-                mb.Box(new Vector3(s * (CorridorHalf - 0.07f), 0.58f, cz), new Vector3(0.08f, 0.08f, length), _rubber);
                 mb.Box(new Vector3(s * (CorridorHalf - 0.1f), 1.85f, cz), new Vector3(0.14f, 0.1f, length), _structural);
             }
 
@@ -1099,6 +1091,7 @@ namespace HullBreach.Editor
             Decal(corridor.transform, "decal_warn_vacuum", new Vector3(CorridorHalf, 1.45f, z0 + 1.3f), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.45f, 0.45f));
             Decal(corridor.transform, "decal_warn_voltage", new Vector3(-CorridorHalf, 1.45f, z1 - 1.3f), Quaternion.Euler(0f, -90f, 0f), new Vector2(0.45f, 0.45f));
             ShipWear.WeatherCorridor(corridor.transform, name, cz, length, CorridorHalf, CorridorWallTop, CorridorCeiling);
+            ShipWear.PipeCorridor(corridor.transform, name, cz, length, CorridorHalf);
         }
 
         private static Vector2[] Offset(Vector2[] profile, float inset)

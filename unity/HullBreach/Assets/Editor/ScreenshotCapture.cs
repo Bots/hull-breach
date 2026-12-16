@@ -120,6 +120,22 @@ namespace HullBreach.Editor
                     }
                 }
 
+                if (System.Environment.GetEnvironmentVariable("HB_PIPES") == "1")
+                {
+                    // close-ups of the pipework: the valve drops and a stretch of corridor conduit
+                    int n = 0;
+                    foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    {
+                        if (t.name != "ValveDrop" || n >= 3) continue;
+                        Bounds b = t.GetComponentInChildren<Renderer>().bounds;
+                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) b.Encapsulate(rr.bounds);
+                        float side = Mathf.Sign(b.center.x);
+                        views.Add(($"pipes_valve_{n++}", new Vector3(b.center.x - side * 2.6f, 1.7f, b.center.z - 1.6f), new Vector3(b.center.x, 1.6f, b.center.z + 0.3f)));
+                    }
+
+                    views.Add(("pipes_corridor", new Vector3(-0.6f, 1.1f, 12f), new Vector3(1.35f, 0.5f, 17f)));
+                }
+
                 foreach (var v in views)
                 {
                     if (!string.IsNullOrEmpty(only) && !v.name.Contains(only)) continue;
