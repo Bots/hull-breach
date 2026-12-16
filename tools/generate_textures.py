@@ -977,11 +977,121 @@ def paint_wear():
     print("wrote", len(jobs), "paint wear decals")
 
 
+# ---------------------------------------------------------------- traces
+# Signs that people were here and time passed: boot prints through settled dust, dust on
+# top of things, soot above the lamps, and paper on the deck.
+
+def _boot(h, w, cx, cy, ang, length, left):
+    """Mask of one boot print (sole + heel with tread bars), centre cx,cy in px, angle in rad."""
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    dx, dy = x - cx, y - cy
+    c, s = math.cos(ang), math.sin(ang)
+    u = dx * c + dy * s      # along the foot (toe is +)
+    v = -dx * s + dy * c     # across
+    v = -v if left else v
+    L = length
+    sole = ((u - 0.18 * L) / (0.32 * L)) ** 2 + ((v - 0.03 * L) / (0.17 * L)) ** 2 < 1
+    heel = ((u + 0.3 * L) / (0.17 * L)) ** 2 + (v / 0.14 / L) ** 2 < 1
+    tread = (np.sin(u / L * 40) > -0.3)
+    return ((sole | heel) & tread).astype(float)
+
+
+def footprints(seed):
+    """4m x 1m strip of settled dust with a walked trail through it. Row 0 is the far end."""
+    global rng
+    rng = np.random.default_rng(seed)
+    h, w = 1024, 256   # 256 px per metre
+    dust = _smooth(0.25, 0.7, fbm((h, w), 40, 4)) * 0.4 + 0.42
+    y, x = np.mgrid[0:1:h * 1j, 0:1:w * 1j]
+    side = np.abs(x - 0.5) * 2 + (fbm((h, w), 30, 3) - 0.5) * 0.5
+    dust *= 1 - _smooth(0.35, 0.95, side)  # thins out either side of the path, raggedly
+    dust *= _smooth(0.0, 0.06, y) * _smooth(0.0, 0.06, 1 - y)
+    prints = np.zeros((h, w))
+    stride = 0.72 * 256
+    py = 40.0
+    left = True
+    drift = rng.uniform(-0.05, 0.05)
+    while py < h - 40:
+        cx = w / 2 + (-0.09 if left else 0.09) * 256 + rng.normal(0, 4) + drift * py
+        ang = -math.pi / 2 + rng.normal(0, 0.08) + (0.1 if left else -0.1)
+        prints = np.maximum(prints, _boot(h, w, cx, py, ang, 0.29 * 256, left) * rng.uniform(0.6, 1.0))
+        py += stride / 2 + rng.normal(0, 6)
+        left = not left
+    prints = fft_blur(prints, 1.0)
+    # a second, older set half buried
+    scuff = _smooth(0.55, 0.8, fbm((h, w), 18, 3)) * _smooth(0.3, 0.5, 1 - np.abs(x - 0.5) * 2)
+    alpha = np.clip(dust * (1 - prints * 0.95) * (1 - scuff * 0.5), 0, 1)
+    return _rgba((150, 145, 134), alpha, jitter=fbm((h, w), 8, 3))
+
+
+def dust_top(seed):
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 256
+    a = (0.45 + 0.4 * fbm((n, n), 20, 4)) * _edge_fade(n, n, 0.18, 0.18)
+    # finger swipes and a cleared patch where something was lifted off
+    a *= 1 - _smooth(0.72, 0.78, fbm((n, n), 30, 2)) * 0.8
+    return _rgba((150, 146, 136), a * 0.9, jitter=fbm((n, n), 6, 2))
+
+
+def soot_up(seed):
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    r = np.sqrt((x / 1.0) ** 2 + (y / 0.55) ** 2) + (fbm((n, n), 50, 4) - 0.5) * 0.5
+    a = (1 - _smooth(0.15, 0.95, r)) * (0.55 + 0.45 * fbm((n, n), 12, 3))
+    return _rgba((22, 19, 16), a * 0.85)
+
+
+def papers(seed):
+    """A few sheets of paper lying on the deck, some folded, with faint print."""
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    img = np.zeros((n, n, 4))
+    for _ in range(rng.integers(2, 5)):
+        cx, cy = rng.uniform(140, 372, 2)
+        ang = rng.uniform(0, math.pi)
+        pw, ph = rng.uniform(70, 95), rng.uniform(95, 125)  # ~A4 at 512px per metre... scaled by decal size
+        y, x = np.mgrid[0:n, 0:n].astype(float)
+        c, s = math.cos(ang), math.sin(ang)
+        u = (x - cx) * c + (y - cy) * s
+        v = -(x - cx) * s + (y - cy) * c
+        sheet = (np.abs(u) < pw / 2) & (np.abs(v) < ph / 2)
+        base = np.array([196, 190, 172.0]) * rng.uniform(0.75, 1.0)
+        shade = 1 - 0.12 * (u > rng.uniform(-pw / 4, pw / 4))  # a fold
+        lines = ((np.mod(v + ph / 2, 7) < 1.4) & (np.abs(u) < pw / 2 - 9) & (v > -ph / 2 + 14) & (v < ph / 2 - 10)
+                 & (fbm((n, n), 3, 2) > 0.35)).astype(float)
+        col = base[None, None, :] * shade[..., None] * (1 - 0.45 * lines[..., None])
+        dirt = fbm((n, n), 14, 3)
+        col *= (0.7 + 0.3 * dirt)[..., None]
+        m = sheet[..., None]
+        img[..., :3] = img[..., :3] * (1 - m) + col * m
+        img[..., 3] = np.maximum(img[..., 3], sheet * 235)
+    return Image.fromarray(img.clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def traces():
+    jobs = []
+    for i in range(3):
+        jobs.append((f"trace_prints_{i}", footprints(1400 + i)))
+    for i in range(2):
+        jobs.append((f"trace_dust_{i}", dust_top(1410 + i)))
+    for i in range(2):
+        jobs.append((f"trace_soot_{i}", soot_up(1420 + i)))
+    for i in range(3):
+        jobs.append((f"trace_papers_{i}", papers(1430 + i)))
+    for name, img in jobs:
+        img.save(os.path.join(OUT, f"decal_{name}.png"), optimize=True)
+    print("wrote", len(jobs), "trace decals")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime", "damage", "crash", "paint"]
+    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime", "damage", "crash", "paint", "traces"]
     jobs = {"hull": hull_panel, "deck": deck_plate, "struct": structural, "grate": grate, "light": light_panel,
-            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime, "damage": damage, "crash": crash, "paint": paint_wear}
+            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime, "damage": damage, "crash": crash, "paint": paint_wear, "traces": traces}
     for j in only:
         jobs[j]()
 

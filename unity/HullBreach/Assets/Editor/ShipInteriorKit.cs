@@ -1092,6 +1092,7 @@ namespace HullBreach.Editor
             Decal(corridor.transform, "decal_warn_voltage", new Vector3(-CorridorHalf, 1.45f, z1 - 1.3f), Quaternion.Euler(0f, -90f, 0f), new Vector2(0.45f, 0.45f));
             ShipWear.WeatherCorridor(corridor.transform, name, cz, length, CorridorHalf, CorridorWallTop, CorridorCeiling);
             ShipWear.PipeCorridor(corridor.transform, name, cz, length, CorridorHalf);
+            ShipWear.TracesCorridor(corridor.transform, cz, length);
         }
 
         private static Vector2[] Offset(Vector2[] profile, float inset)
