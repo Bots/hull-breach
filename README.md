@@ -9,6 +9,21 @@ out," not just "can you solve the cipher." Something is loose on the ship.
 You have a clock. Permadeath is per-crew-member, carried on your squad's
 save file, not per-run.
 
+> **Where it's actually at:** most of this README is the design target.
+> The game right now is the MVP vertical slice. It's not a roguelike yet:
+>
+> - **One fixed ship.** Sections A to E in a line, joined by four airlocks,
+>   built once in the editor. Every dive has the same map.
+> - **Per-run variety is only in the puzzles.** The Conflux Vents sequence
+>   and the Cipher Lock target are randomized each dive.
+> - **No permadeath, roster, scars or skill tree yet.** There's no save
+>   system.
+> - **No threat yet.** Nothing is loose on the ship.
+>
+> Procedural sections, the crew roster and permadeath are planned for
+> Milestone A in [`docs/ROADMAP.md`](docs/ROADMAP.md). The MVP leaves them
+> out on purpose (see [`docs/MVP_PLAN.md`](docs/MVP_PLAN.md)).
+
 Inspiration: Destiny raid encounter design (asymmetric information,
 synchronized action, role rotation) crossed with the "friendslop" co-op
 extraction genre (Lethal Company, R.E.P.O., Content Warning).
@@ -114,17 +129,15 @@ dive.
 
 ## Tech stack
 
-- **Engine**: Unity + C# — the de facto standard for this genre (fast
-  prototyping, physics jank that doubles as a feature, and the biggest
-  pool of networking/asset-store tooling built for exactly this kind of
-  game).
-- **Networking**: Photon (PUN2/Fusion) is the likely pick over Netcode for
-  GameObjects specifically because Photon Voice handles distance-based
-  proximity audio natively — which the comms-degradation mechanic depends
-  on.
-- **Assets**: budget low-poly packs (e.g. Synty-style) plus
-  Freesound.org/Kenney.nl for SFX to keep scope sane while validating the
-  puzzle design first, consistent with how the rest of this genre ships.
+- **Engine**: Unity 6 (6000.0) + C#, HDRP for rendering.
+- **Networking**: Photon Fusion 2 for game state and Photon Voice 2 for
+  proximity voice, which the comms-degradation mechanic depends on.
+- **Art**: the ship interior (rooms, corridors, signage, materials) is
+  built by editor scripts (`ShipInteriorKit`, `tools/generate_textures.py`).
+  Surface detail and props come from CC0 packs on Poly Haven and
+  ambientCG. Credits are in `Assets/Art/ThirdParty/CREDITS.md`.
+- **Audio**: CC0 sound effects plus a few generated clips
+  (`tools/generate_audio.py`).
 
 ## MVP scope (vertical slice)
 
@@ -145,7 +158,9 @@ MVP in progress. Real Unity project at unity/HullBreach/: Phases 0-4 of
 docs/MVP_PLAN.md are done and automated-test-verified (player/
 movement/lobby, hand-built 5-section ship layout, comms degradation,
 all 3 puzzle room types wired into a playable lobby -> dive -> solve
-all 3 puzzles -> extraction loop). Phase 5 (Threat AI) and Phase 6
-(skill tree) have not started. See docs/MVP_PLAN.md for granular
+all 3 puzzles -> extraction loop). An art pass (modelled ship interior,
+lighting, signage, CC0 props) and an audio pass (positional SFX,
+footsteps, section ambience) are also in. Phase 5 (Threat AI) and
+Phase 6 (skill tree) have not started. See docs/MVP_PLAN.md for granular
 phase status and `.serena/memories/task_completion.md` for the exact
 automated-test coverage.
