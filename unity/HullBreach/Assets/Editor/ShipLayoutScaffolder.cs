@@ -1106,6 +1106,19 @@ namespace HullBreach.Editor
         /// </summary>
         private static void BuildSectionDressing(Transform parent, float centerZ, SectionTheme theme)
         {
+            if (_kit && AssetDatabase.IsValidFolder(ThirdPartyProps.Root))
+            {
+                char letter = theme.Dressing switch
+                {
+                    SectionDressing.Spawn => 'A',
+                    SectionDressing.ConfluxVents => 'B',
+                    SectionDressing.CipherLock => 'C',
+                    SectionDressing.DeadMansSwitch => 'D',
+                    _ => 'E',
+                };
+                ThirdPartyProps.DressSection(parent, centerZ, letter);
+            }
+
             Material darkHull = _kit ? ShipInteriorKit.Structural : AssetDatabase.LoadAssetAtPath<Material>(DarkHullMaterialPath);
             Material panelMetal = _kit ? ShipInteriorKit.HullDark : AssetDatabase.LoadAssetAtPath<Material>(PanelMetalMaterialPath);
             Material hazard = AssetDatabase.LoadAssetAtPath<Material>(HazardStripeMaterialPath);

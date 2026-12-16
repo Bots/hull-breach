@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate the ship interior kit's PBR textures and graphic decals.
 
-Everything here is procedural and original (numpy + Pillow, no source
-images), so there is no third-party license to track. Re-run to
+Shapes, panel layouts and all graphics are procedural and original (numpy +
+Pillow). The PBR sets also layer in surface detail from Poly Haven CC0
+photoscans (Assets/Art/ThirdParty/PolyHaven/Textures, see CREDITS.md). Re-run to
 regenerate; the output is deterministic (fixed seed).
 
 Outputs to unity/HullBreach/Assets/Art/Generated/ShipKit/:
@@ -121,9 +122,49 @@ def to8(a):
     return (np.clip(a, 0, 1) * 255).round()
 
 
-def save_set(name, albedo, hmap, nstrength, metallic, ao, smooth):
+SCAN_ROOT = os.path.join(os.path.dirname(__file__), "..", "unity", "HullBreach", "Assets", "Art", "ThirdParty", "PolyHaven", "Textures")
+
+
+def load_scan(name, n, tiles):
+    """A Poly Haven CC0 photoscanned material, resized so `tiles` repeats span n pixels."""
+    t = int(math.ceil(n / tiles))
+
+    def ld(suffix):
+        img = Image.open(os.path.join(SCAN_ROOT, name, f"{name}_{suffix}_2k.jpg")).convert("RGB")
+        a = np.asarray(img.resize((t, t), Image.LANCZOS)).astype(float) / 255.0
+        return np.tile(a, (tiles, tiles, 1))[:n, :n]
+
+    arm = ld("arm")
+    return {"diff": ld("diff"), "nor": ld("nor_gl") * 2 - 1, "ao": arm[..., 0], "rough": arm[..., 1]}
+
+
+def apply_scan(albedo, nrm, ao, smooth, scan, w, colour=0.0):
+    """Layer real surface detail over a procedural set. Albedo picks up the scan's
+    relative variation (stains, rust, wear; hue mostly removed so the set's tint
+    still drives the colour, unless `colour` > 0); normals are whiteout-blended."""
+    d = scan["diff"]
+    ratio = d / np.maximum(d.mean((0, 1)), 1e-3)
+    lum = ratio.mean(-1, keepdims=True)
+    ratio = lum + (ratio - lum) * colour
+    albedo = albedo * (1 - w + w * ratio)
+    sn = scan["nor"]
+    nx = nrm[..., 0] + sn[..., 0] * w
+    ny = nrm[..., 1] + sn[..., 1] * w
+    nz = nrm[..., 2] * (1 - w + w * sn[..., 2])
+    l = np.sqrt(nx ** 2 + ny ** 2 + nz ** 2)
+    nrm = np.stack([nx / l, ny / l, nz / l], -1)
+    ao = ao * (1 - w + w * scan["ao"])
+    gloss = 1 - scan["rough"]
+    smooth = np.clip(smooth + w * 0.8 * (gloss - gloss.mean()), 0.04, 0.95)
+    return albedo, nrm, ao, smooth
+
+
+def save_set(name, albedo, hmap, nstrength, metallic, ao, smooth, scans=()):
+    nrm = normal_from_height(hmap, nstrength).astype(float) / 127.5 - 1
+    for scan, w, colour in scans:
+        albedo, nrm, ao, smooth = apply_scan(albedo, nrm, ao, smooth, scan, w, colour)
     save_rgb(f"{name}_Albedo.png", to8(albedo))
-    save_rgb(f"{name}_Normal.png", normal_from_height(hmap, nstrength))
+    save_rgb(f"{name}_Normal.png", (nrm * 0.5 + 0.5) * 255)
     mask = np.stack([to8(metallic), to8(ao), np.zeros_like(ao), to8(smooth)], -1)
     save_rgba(f"{name}_Mask.png", mask)
     print("wrote", name)
@@ -192,7 +233,9 @@ def hull_panel():
     ao = np.clip(1 - cav * 2.2, 0.25, 1)
     metallic = wear * 0.9
     smooth = np.clip(0.52 - 0.18 * grime - 0.1 * streak + 0.2 * wear, 0.1, 0.9)
-    save_set("HullPanel", albedo, h, 18.0, metallic, ao, smooth)
+    save_set("HullPanel", albedo, h, 18.0, metallic, ao, smooth,
+             scans=[(load_scan("blue_metal_plate", N, 2), 0.9, 0.0),
+                    (load_scan("rusty_metal_sheet", N, 1), 0.45, 0.35)])
 
 
 def deck_plate():
@@ -213,7 +256,7 @@ def deck_plate():
     alt = ((xx // cell + yy // cell) % 2).astype(bool)
     a, b = np.where(alt, u, v), np.where(alt, v, u)
     bar = np.clip((0.33 - np.sqrt((a * 0.55) ** 2 + (b * 2.6) ** 2 * 0.25 + (np.abs(b) * 1.8) ** 2)) * 12, 0, 1)
-    h += bar * 0.12 * (h > 0.5)
+    h += bar * 0.0 * (h > 0.5)  # tread now comes from the photoscan
     for cx in (0, 1):
         for cy in (0, 1):
             for fx in (0.04, 0.5, 0.96):
@@ -233,7 +276,8 @@ def deck_plate():
     metallic = np.full(S, 0.85)
     ao = np.clip(1 - cav * 2.5, 0.2, 1)
     smooth = np.clip(0.35 + 0.3 * top * traffic - 0.15 * grime, 0.08, 0.85)
-    save_set("DeckPlate", albedo, h, 14.0, metallic, ao, smooth)
+    save_set("DeckPlate", albedo, h, 14.0, metallic, ao, smooth,
+             scans=[(load_scan("metal_plate", N, 3), 1.0, 0.25)])
 
 
 def structural():
@@ -249,7 +293,8 @@ def structural():
     metallic = np.full(S, 0.9)
     ao = np.ones(S)
     smooth = np.clip(0.58 - 0.25 * grime + 0.1 * brushed, 0.1, 0.9)
-    save_set("Structural", albedo, h, 6.0, metallic, ao, smooth)
+    save_set("Structural", albedo, h, 6.0, metallic, ao, smooth,
+             scans=[(load_scan("metal_plate_02", N, 1), 0.9, 0.3)])
 
 
 def grate():
@@ -272,7 +317,8 @@ def grate():
     metallic = solid * 0.9
     ao = 0.15 + 0.85 * solid
     smooth = np.clip(solid * (0.5 - 0.2 * grime), 0.05, 0.9)
-    save_set("Grate", albedo, h, 10.0, metallic, ao, smooth)
+    save_set("Grate", albedo, h, 10.0, metallic, ao, smooth,
+             scans=[(load_scan("green_metal_rust", N, 2), 0.6, 0.2)])
 
 
 def light_panel():
