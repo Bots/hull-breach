@@ -203,6 +203,7 @@ namespace HullBreach.Editor
 
             BuildCables(root, $"Cables_Room_{letter}", cables);
             DamageRoom(root, cz, letter, northDoor, southDoor, r);
+            PaintRoom(root, cz, letter, northDoor, southDoor, doorHalf);
         }
 
         internal static void WeatherCorridor(Transform corridor, string name, float cz, float length, float half, float wallTop, float ceiling)
@@ -291,6 +292,7 @@ namespace HullBreach.Editor
 
             BuildCables(root, $"Cables_{name}", cables);
             DamageCorridor(root, name, z0, z1, half, wallTop, r);
+            PaintCorridor(root, z0, z1, half);
         }
 
         /// <summary>

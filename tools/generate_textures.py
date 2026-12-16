@@ -928,11 +928,60 @@ def crash():
     print("wrote crash-variant textures")
 
 
+# ---------------------------------------------------------------- paint wear
+# Paint chipped back to bare metal (rust rims) for stripes, corners and frames, and big
+# soft tonal patches so no two stretches of deck are the same colour.
+
+def chips(seed, w=512, h=256, density=1.0):
+    global rng
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]
+    env = 1 - _smooth(0.35, 0.95, np.sqrt(x * x + y * y) + (fbm((h, w), 60, 4) - 0.5) * 0.7)
+    grain = fbm((h, w), 3.2, 3) * 0.75 + fbm((h, w), 14, 3) * 0.25
+    t = 0.64 - 0.17 * env * density
+    mask = _smooth(t, t + 0.02, grain)
+    rim = np.clip(fft_blur(mask, 1.4) * 1.9 - mask, 0, 1)
+    metal = np.array([112, 110, 106.0]) * (0.75 + 0.45 * fbm((h, w), 20, 3))[..., None]
+    rust = np.array([96, 50, 24.0]) * (0.6 + 0.6 * fbm((h, w), 9, 3))[..., None]
+    # older chips have rusted right through
+    old = _smooth(0.55, 0.7, fbm((h, w), 30, 3))[..., None]
+    metal = metal * (1 - old * 0.7) + rust * old * 0.7
+    col = metal * mask[..., None] + rust * (1 - mask[..., None])
+    alpha = np.clip(mask + rim * 0.85, 0, 1) * _edge_fade(h, w, 0.04, 0.04)
+    return Image.fromarray(np.dstack([col, alpha * 255]).clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def floor_tone(seed, colour, strength):
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    blot = _smooth(0.38, 0.72, fbm((n, n), 70, 4)) * (1 - _smooth(0.5, 1.0, np.sqrt(x * x + y * y)))
+    alpha = blot * strength * (0.7 + 0.3 * fbm((n, n), 10, 3))
+    return _rgba(colour, alpha, jitter=fbm((n, n), 25, 3))
+
+
+def paint_wear():
+    jobs = []
+    for i in range(3):
+        jobs.append((f"chips_band_{i}", chips(1300 + i, 512, 128)))
+        jobs.append((f"chips_edge_{i}", chips(1310 + i, 128, 512, density=1.2)))
+        jobs.append((f"chips_patch_{i}", chips(1320 + i, 256, 256, density=0.8)))
+    jobs.append(("tone_rust_0", floor_tone(1330, (74, 50, 30), 0.5)))
+    jobs.append(("tone_rust_1", floor_tone(1331, (60, 44, 30), 0.45)))
+    jobs.append(("tone_worn_0", floor_tone(1332, (120, 122, 120), 0.32)))
+    jobs.append(("tone_worn_1", floor_tone(1333, (104, 104, 98), 0.3)))
+    jobs.append(("tone_dark_0", floor_tone(1334, (14, 14, 13), 0.5)))
+    for name, img in jobs:
+        img.save(os.path.join(OUT, f"decal_{name}.png"), optimize=True)
+    print("wrote", len(jobs), "paint wear decals")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime", "damage", "crash"]
+    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime", "damage", "crash", "paint"]
     jobs = {"hull": hull_panel, "deck": deck_plate, "struct": structural, "grate": grate, "light": light_panel,
-            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime, "damage": damage, "crash": crash}
+            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime, "damage": damage, "crash": crash, "paint": paint_wear}
     for j in only:
         jobs[j]()
 
