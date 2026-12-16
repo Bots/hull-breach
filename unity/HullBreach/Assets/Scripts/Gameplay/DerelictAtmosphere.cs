@@ -49,8 +49,28 @@ namespace HullBreach.Gameplay
 
         private void Awake()
         {
+            VolumeProfile profile = BuildProfile();
+            var volume = gameObject.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 0f;
+            volume.weight = 1f;
+            volume.profile = profile;
+        }
+    
+        /// <summary>This component's settings as a profile (also used by the editor screenshot tool).</summary>
+        public VolumeProfile BuildProfile() =>
+            BuildProfile(_fogColor, _fogMeanFreePath, _exposureLimitMin, _exposureLimitMax, _exposureCompensation, _ambientSkyMultiplier);
+
+        /// <summary>
+        /// The whole look as one profile. Static so editor tools (the screenshot
+        /// capture) can render with exactly what the game uses at runtime.
+        /// </summary>
+        public static VolumeProfile BuildProfile(Color fogColor, float fogMeanFreePath, float exposureLimitMin, float exposureLimitMax,
+            float exposureCompensation, float ambientSkyMultiplier)
+        {
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             profile.name = "DerelictAtmosphere (runtime)";
+
 
             var sky = profile.Add<VisualEnvironment>(overrides: true);
             sky.skyType.value = (int)SkyType.Gradient;
@@ -70,7 +90,7 @@ namespace HullBreach.Gameplay
             gradient.middle.overrideState = true;
             gradient.bottom.value = new Color(0.05f, 0.05f, 0.06f);
             gradient.bottom.overrideState = true;
-            gradient.multiplier.value = _ambientSkyMultiplier;
+            gradient.multiplier.value = ambientSkyMultiplier;
             gradient.multiplier.overrideState = true;
 
             var fog = profile.Add<Fog>(overrides: true);
@@ -78,11 +98,11 @@ namespace HullBreach.Gameplay
             fog.enabled.overrideState = true;
             fog.colorMode.value = FogColorMode.ConstantColor;
             fog.colorMode.overrideState = true;
-            fog.color.value = _fogColor;
+            fog.color.value = fogColor;
             fog.color.overrideState = true;
-            fog.albedo.value = _fogColor;
+            fog.albedo.value = fogColor;
             fog.albedo.overrideState = true;
-            fog.meanFreePath.value = _fogMeanFreePath;
+            fog.meanFreePath.value = fogMeanFreePath;
             fog.meanFreePath.overrideState = true;
             fog.baseHeight.value = 0f;
             fog.baseHeight.overrideState = true;
@@ -94,11 +114,11 @@ namespace HullBreach.Gameplay
             var exposure = profile.Add<Exposure>(overrides: true);
             exposure.mode.value = ExposureMode.AutomaticHistogram;
             exposure.mode.overrideState = true;
-            exposure.limitMin.value = _exposureLimitMin;
+            exposure.limitMin.value = exposureLimitMin;
             exposure.limitMin.overrideState = true;
-            exposure.limitMax.value = _exposureLimitMax;
+            exposure.limitMax.value = exposureLimitMax;
             exposure.limitMax.overrideState = true;
-            exposure.compensation.value = _exposureCompensation;
+            exposure.compensation.value = exposureCompensation;
             exposure.compensation.overrideState = true;
             // ignore the darkest 40% and brightest 10% so a glowing door panel
             // in frame doesn't crush the rest of the corridor back to black.
@@ -125,11 +145,50 @@ namespace HullBreach.Gameplay
             vignette.smoothness.value = 0.4f;
             vignette.smoothness.overrideState = true;
 
-            var volume = gameObject.AddComponent<Volume>();
-            volume.isGlobal = true;
-            volume.priority = 0f;
-            volume.weight = 1f;
-            volume.profile = profile;
+            // --- Realism pass: grounding shadows, reflections, filmic response. ---
+            var tonemap = profile.Add<Tonemapping>(overrides: true);
+            tonemap.mode.value = TonemappingMode.ACES; // filmic highlight roll-off: emissive panels and lamps glow instead of clipping flat.
+            tonemap.mode.overrideState = true;
+
+            var ssao = profile.Add<ScreenSpaceAmbientOcclusion>(overrides: true);
+            ssao.intensity.value = 1.6f; // seams, corners and under-props darken -- the single biggest "real space" cue.
+            ssao.intensity.overrideState = true;
+            ssao.radius.value = 1.2f;
+            ssao.radius.overrideState = true;
+            ssao.directLightingStrength.value = 0.35f;
+            ssao.directLightingStrength.overrideState = true;
+
+            var ssr = profile.Add<ScreenSpaceReflection>(overrides: true);
+            ssr.enabled.value = true; // wet-looking deck sheen and metal reflections of the light strips.
+            ssr.enabled.overrideState = true;
+            ssr.minSmoothness = 0.4f;
+            ssr.smoothnessFadeStart = 0.5f;
+
+            var contact = profile.Add<ContactShadows>(overrides: true);
+            contact.enable.value = true; // small-scale shadows where props meet the floor and walls.
+            contact.enable.overrideState = true;
+            contact.length.value = 0.25f;
+            contact.length.overrideState = true;
+
+            var micro = profile.Add<MicroShadowing>(overrides: true);
+            micro.enable.value = true; // normal-map detail (panel seams, tread) self-shadows.
+            micro.enable.overrideState = true;
+
+            var ssgi = profile.Add<GlobalIllumination>(overrides: true);
+            ssgi.enable.value = true; // light bouncing off the deck and walls fills the ceilings instead of leaving them void-black.
+            ssgi.enable.overrideState = true;
+
+            var grain = profile.Add<FilmGrain>(overrides: true);
+            grain.type.value = FilmGrainLookup.Thin1;
+            grain.type.overrideState = true;
+            grain.intensity.value = 0.18f;
+            grain.intensity.overrideState = true;
+
+            var ca = profile.Add<ChromaticAberration>(overrides: true);
+            ca.intensity.value = 0.06f;
+            ca.intensity.overrideState = true;
+
+            return profile;
         }
     }
 }

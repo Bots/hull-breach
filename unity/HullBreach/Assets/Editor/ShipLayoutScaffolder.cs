@@ -75,6 +75,7 @@ namespace HullBreach.Editor
         [MenuItem("Tools/Hull Breach/Create MVP Ship Layout")]
         public static void CreateMvpShipLayout()
         {
+            _kit = ShipInteriorKit.Prepare();
             NetworkObject airlock1Prefab = CreateAirlockPrefab("Airlock", AirlockPrefabPath, allowDirectInteract: true);
             NetworkObject airlock2Prefab = CreateAirlockPrefab("GatedAirlock", GatedAirlockPrefabPath, allowDirectInteract: false);
             NetworkObject airlock3Prefab = CreateAirlockPrefab("CipherLockAirlock", CipherLockAirlockPrefabPath, allowDirectInteract: false);
@@ -94,11 +95,34 @@ namespace HullBreach.Editor
 
         // --- Reused from the old DiveSceneScaffolder (same prefab, same path -- this scaffolder supersedes it) ---
         private const string TestButtonPrefabPath = "Assets/Prefabs/TestButtonProp.prefab";
+
+        // True when the procedural ship interior kit's textures are present (see ShipInteriorKit).
+        private static bool _kit;
         private const string AirlockPrefabPath = "Assets/Prefabs/Airlock.prefab";
 
         private static NetworkObject CreateTestButtonPrefab()
         {
             NetworkObject existing = AssetDatabase.LoadAssetAtPath<NetworkObject>(TestButtonPrefabPath);
+            if (existing != null && _kit)
+            {
+                // Its original material was never saved as an asset (renders magenta): give it
+                // kit hardware -- a lit push button on a pedestal.
+                GameObject contents = PrefabUtility.LoadPrefabContents(TestButtonPrefabPath);
+                Renderer r = contents.GetComponent<Renderer>();
+                r.sharedMaterial = ShipInteriorKit.Glow(new Color(0.9f, 0.15f, 0.1f), 4f);
+                Transform old = contents.transform.Find("Pedestal");
+                if (old != null)
+                {
+                    Object.DestroyImmediate(old.gameObject);
+                }
+
+                // The button is scaled (0.6, 0.6, 0.3) and spawns 1m up: a post down to the floor.
+                AddPanelChild(contents.transform, "Pedestal", PrimitiveType.Cube, new Vector3(0f, -1.05f, 0.6f), new Vector3(0.5f, 2.2f, 1.6f), Quaternion.identity, ShipInteriorKit.Structural);
+                PrefabUtility.SaveAsPrefabAsset(contents, TestButtonPrefabPath);
+                PrefabUtility.UnloadPrefabContents(contents);
+                return AssetDatabase.LoadAssetAtPath<NetworkObject>(TestButtonPrefabPath);
+            }
+
             if (existing != null)
             {
                 return existing; // DiveSceneScaffolder already built this one; DiveSmokeTestRunner still checks for it, so keep spawning it rather than remove.
@@ -129,8 +153,13 @@ namespace HullBreach.Editor
             doorPanel.name = "DoorPanel";
             doorPanel.transform.SetParent(root.transform, false);
             doorPanel.transform.localScale = new Vector3(4f, 3f, 0.3f);
-            doorPanel.GetComponent<Renderer>().sharedMaterial = MakeMaterial(allowDirectInteract ? new Color(0.9f, 0.6f, 0.1f) : new Color(0.6f, 0.1f, 0.6f), emissiveIntensity: 3f);
+            Color doorAccent = allowDirectInteract ? new Color(0.9f, 0.6f, 0.1f) : new Color(0.6f, 0.1f, 0.6f);
+            doorPanel.GetComponent<Renderer>().sharedMaterial = _kit ? ShipInteriorKit.HullDark : MakeMaterial(doorAccent, emissiveIntensity: 3f);
             BoxCollider blockingCollider = doorPanel.GetComponent<BoxCollider>();
+            if (_kit)
+            {
+                DressDoorPanel(doorPanel.transform, doorAccent);
+            }
 
             root.AddComponent<NetworkObject>();
             Airlock airlock = root.AddComponent<Airlock>();
@@ -150,6 +179,60 @@ namespace HullBreach.Editor
             return AssetDatabase.LoadAssetAtPath<NetworkObject>(path);
         }
 
+        /// <summary>
+        /// A pressure door instead of a glowing slab: dark hull plate with a
+        /// hazard-striped foot, a lit status bar and a heavy centre seam, on
+        /// both faces. Children of the moving DoorPanel, so they lift with it.
+        /// The panel is scaled (4, 3, 0.3); child transforms undo that scale.
+        /// </summary>
+        private static void DressDoorPanel(Transform panel, Color accent)
+        {
+            Material hazard = DoorHazardMaterial();
+            Material glow = ShipInteriorKit.Glow(accent, 6f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Quaternion faceRot = Quaternion.Euler(0f, side < 0 ? 0f : 180f, 0f); // Quad faces -Z; flip for the +Z face.
+                float z = side * 0.52f;
+                AddPanelChild(panel, "HazardFoot", PrimitiveType.Quad, new Vector3(0f, -0.43f, z), new Vector3(1f, 0.12f, 1f), faceRot, hazard);
+                AddPanelChild(panel, "StatusBar", PrimitiveType.Cube, new Vector3(0f, 0.02f, side * 0.55f), new Vector3(0.3f, 0.02f, 0.1f), Quaternion.identity, glow);
+                AddPanelChild(panel, "Seam", PrimitiveType.Cube, new Vector3(0f, 0f, side * 0.53f), new Vector3(0.008f, 1f, 0.06f), Quaternion.identity, ShipInteriorKit.Rubber);
+                AddPanelChild(panel, "Rib", PrimitiveType.Cube, new Vector3(0f, 0.3f, side * 0.6f), new Vector3(0.62f, 0.03f, 0.3f), Quaternion.identity, ShipInteriorKit.Structural);
+                AddPanelChild(panel, "Rib", PrimitiveType.Cube, new Vector3(0f, -0.25f, side * 0.6f), new Vector3(0.62f, 0.03f, 0.3f), Quaternion.identity, ShipInteriorKit.Structural);
+            }
+        }
+
+        private static void AddPanelChild(Transform panel, string name, PrimitiveType type, Vector3 localPos, Vector3 localScale, Quaternion rot, Material m)
+        {
+            GameObject go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(panel, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = rot;
+            go.transform.localScale = localScale;
+            go.GetComponent<Renderer>().sharedMaterial = m;
+        }
+
+        private static Material DoorHazardMaterial()
+        {
+            const string path = "Assets/Art/Generated/ShipKit/Materials/DoorHazard.mat";
+            var m = new Material(Shader.Find("HDRP/Lit")) { name = "DoorHazard" };
+            m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Generated/ShipKit/decal_hazard_band.png"));
+            m.SetTextureScale("_BaseColorMap", new Vector2(1f, 1f));
+            m.SetFloat("_Smoothness", 0.35f);
+            HDMaterial.ValidateMaterial(m);
+            Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null)
+            {
+                existing.CopyPropertiesFromMaterial(m);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
         private static NetworkObject CreatePuzzleRoomPrefab()
         {
             GameObject root = new("ConfluxVentsRoom");
@@ -162,6 +245,10 @@ namespace HullBreach.Editor
             console.transform.localPosition = new Vector3(0f, 0.5f, 2f);
             console.transform.localScale = new Vector3(1.2f, 1f, 0.6f);
             console.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.1f, 0.4f, 0.9f), emissiveIntensity: 3f);
+            if (_kit)
+            {
+                ShipInteriorKit.Skin(console, "console", new Color(0.1f, 0.9f, 0.8f));
+            }
 
             NetworkObject[] leverObjs = new NetworkObject[0]; // levers are plain children, not separate NetworkObjects -- see VentLever's own doc comment.
             for (int i = 0; i < 3; i++)
@@ -172,7 +259,16 @@ namespace HullBreach.Editor
                 lever.transform.localPosition = new Vector3(-2f + i * 2f, 0.75f, -2f);
                 lever.transform.localScale = new Vector3(0.3f, 0.75f, 0.3f);
                 Renderer leverRenderer = lever.GetComponent<Renderer>();
-                leverRenderer.sharedMaterial = MakeMaterial(Color.gray);
+                leverRenderer.sharedMaterial = _kit ? ShipInteriorKit.Hull : MakeMaterial(Color.gray); // VentLever tints this per pull state
+                if (_kit)
+                {
+                    AddPanelChild(lever.transform, "LeverBase", PrimitiveType.Cylinder, new Vector3(0f, -0.95f, 0f), new Vector3(1.9f, 0.06f, 1.9f), Quaternion.identity, ShipInteriorKit.Structural);
+                    AddPanelChild(lever.transform, "LeverGrip", PrimitiveType.Cylinder, new Vector3(0f, 1.02f, 0f), new Vector3(1.2f, 0.06f, 1.2f), Quaternion.identity, ShipInteriorKit.Rubber);
+                    // Handle arm toward the player side (-Z) with a lit knob, so it reads as a lever, not a pillar.
+                    // (Lever is scaled (0.3, 0.75, 0.3); these local sizes undo that.)
+                    AddPanelChild(lever.transform, "LeverArm", PrimitiveType.Cube, new Vector3(0f, 0.93f, -1f), new Vector3(0.25f, 0.09f, 2f), Quaternion.identity, ShipInteriorKit.Structural);
+                    AddPanelChild(lever.transform, "LeverKnob", PrimitiveType.Sphere, new Vector3(0f, 0.93f, -2.05f), new Vector3(0.5f, 0.2f, 0.5f), Quaternion.identity, ShipInteriorKit.Glow(new Color(0.1f, 0.9f, 0.8f), 6f));
+                }
 
                 VentLever leverScript = lever.AddComponent<VentLever>();
                 var leverSo = new SerializedObject(leverScript);
@@ -206,6 +302,10 @@ namespace HullBreach.Editor
             display.transform.localPosition = new Vector3(0f, 1f, 2f);
             display.transform.localScale = new Vector3(2f, 1.2f, 0.3f);
             display.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.8f, 0.2f, 0.2f), emissiveIntensity: 3f);
+            if (_kit)
+            {
+                ShipInteriorKit.Skin(display, "display", new Color(1f, 0.25f, 0.15f));
+            }
 
             for (int i = 0; i < CipherLockPuzzle.GlyphCount; i++)
             {
@@ -215,6 +315,10 @@ namespace HullBreach.Editor
                 slot.transform.localPosition = new Vector3(-1.5f + i, 0.75f, -2f);
                 slot.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
                 slot.GetComponent<Renderer>().sharedMaterial = MakeMaterial(Color.gray);
+                if (_kit)
+                {
+                    ShipInteriorKit.Skin(slot, "keypad", new Color(0.2f, 0.45f, 1f));
+                }
 
                 KeypadSlot slotScript = slot.AddComponent<KeypadSlot>();
                 var slotSo = new SerializedObject(slotScript);
@@ -229,6 +333,10 @@ namespace HullBreach.Editor
             confirmButton.transform.localPosition = new Vector3(2.5f, 0.75f, -2f);
             confirmButton.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
             confirmButton.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.2f, 0.8f, 0.2f), emissiveIntensity: 4f);
+            if (_kit)
+            {
+                ShipInteriorKit.Skin(confirmButton, "button", new Color(0.2f, 1f, 0.3f));
+            }
             KeypadConfirmButton confirmScript = confirmButton.AddComponent<KeypadConfirmButton>();
             var confirmSo = new SerializedObject(confirmScript);
             confirmSo.FindProperty("_confirmClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(ConfirmButtonClipPath);
@@ -259,7 +367,11 @@ namespace HullBreach.Editor
                 plate.transform.SetParent(root.transform, false);
                 plate.transform.localPosition = new Vector3(-3f + i * 3f, 0.1f, 0f);
                 plate.transform.localScale = new Vector3(1.4f, 0.1f, 1.4f);
-                plate.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.9f, 0.8f, 0.1f), emissiveIntensity: 3f);
+                plate.GetComponent<Renderer>().sharedMaterial = _kit ? ShipInteriorKit.Glow(new Color(0.95f, 0.7f, 0.1f), 1.5f) : MakeMaterial(new Color(0.9f, 0.8f, 0.1f), emissiveIntensity: 3f);
+                if (_kit)
+                {
+                    AddPanelChild(plate.transform, "PlateRim", PrimitiveType.Cylinder, new Vector3(0f, -0.3f, 0f), new Vector3(1.12f, 0.6f, 1.12f), Quaternion.identity, ShipInteriorKit.Structural);
+                }
 
                 BoxCollider trigger = plate.AddComponent<BoxCollider>();
                 trigger.isTrigger = true;
@@ -294,6 +406,20 @@ namespace HullBreach.Editor
         /// </summary>
         private static void BuildEmergencyLighting(Transform parent, float centerZ, SectionTheme theme)
         {
+            if (_kit)
+            {
+                // Wall-mounted beacons: a visible housing and lens, light grazing down the wall.
+                foreach ((float s, float dz) in new[] { (-1f, 3f), (1f, -3f) })
+                {
+                    float wallX = s * ShipInteriorKit.RoomInner;
+                    BuildProp(parent, "EmergencyHousing", PrimitiveType.Cube, new Vector3(wallX - s * 0.07f, 2.4f, centerZ + dz), new Vector3(0.14f, 0.22f, 0.36f), ShipInteriorKit.Structural, solid: false);
+                    BuildProp(parent, "EmergencyLens", PrimitiveType.Cube, new Vector3(wallX - s * 0.15f, 2.4f, centerZ + dz), new Vector3(0.03f, 0.12f, 0.26f), AccentMaterial(theme.LightColor, 12f), solid: false);
+                    BuildFlickerLight(parent, new Vector3(wallX - s * 0.35f, 2.35f, centerZ + dz), theme.LightColor, theme.FlickerFraction);
+                }
+
+                return;
+            }
+
             BuildFlickerLight(parent, new Vector3(-SectionHalfWidth + 1.5f, 2.6f, centerZ + SectionHalfDepth - 1.5f), theme.LightColor, theme.FlickerFraction);
             BuildFlickerLight(parent, new Vector3(SectionHalfWidth - 1.5f, 2.6f, centerZ - SectionHalfDepth + 1.5f), theme.LightColor, theme.FlickerFraction);
         }
@@ -579,6 +705,8 @@ namespace HullBreach.Editor
             // shader is double-sided either way, so a wrong guess here
             // means "readable from the other side first," not invisible.
             // x=3.6: beside the doorway (centred on the wall panel right of it), not in the opening.
+            if (!_kit)
+            {
             BuildSignage(root.transform, SignAirlockPath, new Vector3(3.6f, 1.8f, SectionAZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
             BuildSignage(root.transform, SignCipherLockPath, new Vector3(3.6f, 1.8f, SectionCZ + SectionHalfDepth - 0.05f), yRotationDegrees: 0f);
             BuildSignage(root.transform, SignExtractionPath, new Vector3(3.6f, 1.8f, SectionEZ - SectionHalfDepth + 0.05f), yRotationDegrees: 180f);
@@ -597,6 +725,7 @@ namespace HullBreach.Editor
             BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock2FloorZ));
             BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock3FloorZ));
             BuildFloorGratingDecal(root.transform, new Vector3(0f, 0.01f, airlock4FloorZ));
+            }
 
             // Ambient hum: one global 2D looping source, not per-section
             // 3D placement -- a real derelict ship would want localized
@@ -667,8 +796,18 @@ namespace HullBreach.Editor
             BuildWall(section.transform, $"{name}_East", new Vector3(SectionHalfWidth, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f), visible: false);
             BuildWall(section.transform, $"{name}_West", new Vector3(-SectionHalfWidth, 1.5f, centerZ), new Vector3(0.3f, 3f, SectionHalfDepth * 2f), visible: false);
 
-            BuildSectionRoomVisuals(section.transform, centerZ, northDoor, southDoor);
-            BuildAccentStrips(section.transform, centerZ, theme.AccentColor, northDoor, southDoor);
+            if (_kit)
+            {
+                char letter = name[7]; // "SectionA_..." -> 'A'
+                ShipInteriorKit.BuildRoom(section.transform, name, centerZ, northDoor, southDoor, theme.AccentColor,
+                    AccentMaterial(theme.AccentColor, 4f), letter, DoorwayHalfWidth, DoorwayHeight, theme.DeadFixtures,
+                    windowSide: letter == 'A' ? 1 : letter == 'E' ? -1 : 0);
+            }
+            else
+            {
+                BuildSectionRoomVisuals(section.transform, centerZ, northDoor, southDoor);
+                BuildAccentStrips(section.transform, centerZ, theme.AccentColor, northDoor, southDoor);
+            }
             BuildEmergencyLighting(section.transform, centerZ, theme);
             BuildDustMotes(section.transform, centerZ);
             BuildSectionDressing(section.transform, centerZ, theme);
@@ -856,20 +995,22 @@ namespace HullBreach.Editor
             public readonly Color AccentColor;
             public readonly float FlickerFraction;
             public readonly SectionDressing Dressing;
+            public readonly int DeadFixtures; // ceiling lights out of 6 that have failed: how much of the room is left to the emergency lights.
 
-            private SectionTheme(Color lightColor, Color accentColor, float flickerFraction, SectionDressing dressing)
+            private SectionTheme(Color lightColor, Color accentColor, float flickerFraction, SectionDressing dressing, int deadFixtures)
             {
                 LightColor = lightColor;
                 AccentColor = accentColor;
                 FlickerFraction = flickerFraction;
                 Dressing = dressing;
+                DeadFixtures = deadFixtures;
             }
 
-            public static readonly SectionTheme Spawn = new(new Color(1f, 0.55f, 0.2f), new Color(1f, 0.5f, 0.1f), 0.25f, SectionDressing.Spawn);
-            public static readonly SectionTheme ConfluxVents = new(new Color(0.35f, 0.9f, 0.85f), new Color(0.1f, 0.9f, 0.8f), 0.2f, SectionDressing.ConfluxVents);
-            public static readonly SectionTheme CipherLock = new(new Color(0.55f, 0.7f, 1f), new Color(0.2f, 0.45f, 1f), 0.15f, SectionDressing.CipherLock);
-            public static readonly SectionTheme DeadMansSwitch = new(new Color(1f, 0.25f, 0.15f), new Color(1f, 0.1f, 0.05f), 0.5f, SectionDressing.DeadMansSwitch);
-            public static readonly SectionTheme Extraction = new(new Color(0.5f, 1f, 0.55f), new Color(0.2f, 1f, 0.3f), 0.1f, SectionDressing.Extraction);
+            public static readonly SectionTheme Spawn = new(new Color(1f, 0.55f, 0.2f), new Color(1f, 0.5f, 0.1f), 0.25f, SectionDressing.Spawn, 1);
+            public static readonly SectionTheme ConfluxVents = new(new Color(0.35f, 0.9f, 0.85f), new Color(0.1f, 0.9f, 0.8f), 0.2f, SectionDressing.ConfluxVents, 2);
+            public static readonly SectionTheme CipherLock = new(new Color(0.55f, 0.7f, 1f), new Color(0.2f, 0.45f, 1f), 0.15f, SectionDressing.CipherLock, 1);
+            public static readonly SectionTheme DeadMansSwitch = new(new Color(1f, 0.25f, 0.15f), new Color(1f, 0.1f, 0.05f), 0.5f, SectionDressing.DeadMansSwitch, 5);
+            public static readonly SectionTheme Extraction = new(new Color(0.5f, 1f, 0.55f), new Color(0.2f, 1f, 0.3f), 0.1f, SectionDressing.Extraction, 0);
         }
 
         // Kit materials already upgraded to PBR by PbrMaterialUpgrade -- reused for props so they
@@ -965,8 +1106,8 @@ namespace HullBreach.Editor
         /// </summary>
         private static void BuildSectionDressing(Transform parent, float centerZ, SectionTheme theme)
         {
-            Material darkHull = AssetDatabase.LoadAssetAtPath<Material>(DarkHullMaterialPath);
-            Material panelMetal = AssetDatabase.LoadAssetAtPath<Material>(PanelMetalMaterialPath);
+            Material darkHull = _kit ? ShipInteriorKit.Structural : AssetDatabase.LoadAssetAtPath<Material>(DarkHullMaterialPath);
+            Material panelMetal = _kit ? ShipInteriorKit.HullDark : AssetDatabase.LoadAssetAtPath<Material>(PanelMetalMaterialPath);
             Material hazard = AssetDatabase.LoadAssetAtPath<Material>(HazardStripeMaterialPath);
             Material grating = AssetDatabase.LoadAssetAtPath<Material>(PbrMaterialUpgrade.FloorGratingMaterialPath);
             Material accent = AccentMaterial(theme.AccentColor);
@@ -982,7 +1123,13 @@ namespace HullBreach.Editor
                     for (int i = 0; i < 4; i++)
                     {
                         float z = centerZ - 2.4f + i * 0.85f;
-                        BuildProp(root, $"Locker_{i}", PrimitiveType.Cube, new Vector3(-5.45f, 1f, z), new Vector3(0.7f, 2f, 0.8f), panelMetal, solid: true);
+                        GameObject locker = BuildProp(root, $"Locker_{i}", PrimitiveType.Cube, new Vector3(-5.45f, 1f, z), new Vector3(0.7f, 2f, 0.8f), panelMetal, solid: true);
+                        if (_kit)
+                        {
+                            ShipInteriorKit.Skin(locker, "locker", theme.AccentColor);
+                            continue; // the modelled locker has its own lit name plate
+                        }
+
                         BuildProp(root, $"LockerLight_{i}", PrimitiveType.Cube, new Vector3(-5.08f, 1.7f, z), new Vector3(0.02f, 0.06f, 0.3f), accent, solid: false);
                     }
 
@@ -1025,7 +1172,13 @@ namespace HullBreach.Editor
                         for (int i = 0; i < 3; i++)
                         {
                             float z = centerZ + (i - 1) * 2.6f;
-                            BuildProp(root, "ServerRack", PrimitiveType.Cube, new Vector3(side * 5.35f, 1.1f, z), new Vector3(0.9f, 2.2f, 1.1f), darkHull, solid: true);
+                            GameObject rack = BuildProp(root, "ServerRack", PrimitiveType.Cube, new Vector3(side * 5.35f, 1.1f, z), new Vector3(0.9f, 2.2f, 1.1f), darkHull, solid: true);
+                            if (_kit)
+                            {
+                                ShipInteriorKit.Skin(rack, "rack", theme.AccentColor);
+                                continue;
+                            }
+
                             for (int s = 0; s < 3; s++)
                             {
                                 BuildProp(root, "RackStatus", PrimitiveType.Cube, new Vector3(side * 4.88f, 0.6f + s * 0.6f, z),
@@ -1040,10 +1193,22 @@ namespace HullBreach.Editor
 
                 case SectionDressing.DeadMansSwitch:
                     // Hazard floor under the pressure-plate row, and debris crates in the corners.
-                    BuildFloorDecal(root, "HazardFloor", new Vector3(0f, 0.005f, centerZ), new Vector2(9.6f, 2.4f), hazard, tileMeters: 2.4f);
+                    if (_kit)
+                    {
+                        // painted hazard lane under the pressure plates, tiled every 2.4m of its length
+                        ShipInteriorKit.Decal(root, "decal_hazard_band", new Vector3(0f, 0f, centerZ), Quaternion.Euler(90f, 0f, 0f), new Vector2(9.6f, 2.4f), 0.3f, new Vector2(2f, 4f));
+                    }
+                    else
+                    {
+                        BuildFloorDecal(root, "HazardFloor", new Vector3(0f, 0.005f, centerZ), new Vector2(9.6f, 2.4f), hazard, tileMeters: 2.4f);
+                    }
                     BuildCrateStack(root, new Vector3(-4.6f, 0f, centerZ + 4.4f), new Vector2(1f, -1f), darkHull, panelMetal);
-                    BuildProp(root, "FallenCrate", PrimitiveType.Cube, new Vector3(4.5f, 0.45f, centerZ - 4.2f), new Vector3(0.9f, 0.9f, 0.9f), darkHull,
+                    GameObject fallen = BuildProp(root, "FallenCrate", PrimitiveType.Cube, new Vector3(4.5f, 0.45f, centerZ - 4.2f), new Vector3(0.9f, 0.9f, 0.9f), darkHull,
                         solid: true, Quaternion.Euler(0f, 27f, 12f));
+                    if (_kit)
+                    {
+                        ShipInteriorKit.Skin(fallen, "crate", new Color(0.85f, 0.45f, 0.1f));
+                    }
 
                     // A klaxon that never stopped: loud enough to bleed down both corridors as a warning.
                     BuildAmbientEmitter(root, "AlarmKlaxon", AlarmKlaxonClipPath, new Vector3(0f, 2.8f, centerZ), 0.35f, 3f, 22f);
@@ -1053,8 +1218,16 @@ namespace HullBreach.Editor
                     // The way out: hazard border around the extraction zone and four green beacon posts.
                     foreach (float side in new[] { -1f, 1f })
                     {
-                        BuildFloorDecal(root, "ExtractionBorder", new Vector3(0f, 0.005f, centerZ + side * 4.2f), new Vector2(8.8f, 0.4f), hazard, tileMeters: 0.8f);
-                        BuildFloorDecal(root, "ExtractionBorder", new Vector3(side * 4.2f, 0.005f, centerZ), new Vector2(0.4f, 8f), hazard, tileMeters: 0.8f);
+                        if (_kit)
+                        {
+                            ShipInteriorKit.Decal(root, "decal_hazard_band", new Vector3(0f, 0f, centerZ + side * 4.2f), Quaternion.Euler(90f, 0f, 0f), new Vector2(8.8f, 0.4f), 0.3f, new Vector2(2.75f, 1f));
+                            ShipInteriorKit.Decal(root, "decal_hazard_band", new Vector3(side * 4.2f, 0f, centerZ), Quaternion.Euler(90f, 90f, 0f), new Vector2(8f, 0.4f), 0.3f, new Vector2(2.5f, 1f));
+                        }
+                        else
+                        {
+                            BuildFloorDecal(root, "ExtractionBorder", new Vector3(0f, 0.005f, centerZ + side * 4.2f), new Vector2(8.8f, 0.4f), hazard, tileMeters: 0.8f);
+                            BuildFloorDecal(root, "ExtractionBorder", new Vector3(side * 4.2f, 0.005f, centerZ), new Vector2(0.4f, 8f), hazard, tileMeters: 0.8f);
+                        }
                     }
 
                     foreach (float sx in new[] { -1f, 1f })
@@ -1074,11 +1247,23 @@ namespace HullBreach.Editor
         /// <summary>A 1m crate with a smaller one on top and another beside it, toward the room (inward = +/-1 per axis).</summary>
         private static void BuildCrateStack(Transform parent, Vector3 basePosition, Vector2 inward, Material crateMaterial, Material lidMaterial)
         {
-            BuildProp(parent, "Crate", PrimitiveType.Cube, basePosition + new Vector3(0f, 0.5f, 0f), Vector3.one, crateMaterial, solid: true);
-            BuildProp(parent, "Crate", PrimitiveType.Cube, basePosition + new Vector3(0.1f * inward.x, 0.35f, 1.0f * inward.y),
-                new Vector3(0.7f, 0.7f, 0.7f), lidMaterial, solid: true, Quaternion.Euler(0f, 18f, 0f));
-            BuildProp(parent, "Crate", PrimitiveType.Cube, basePosition + new Vector3(0.05f, 1.3f, -0.05f), new Vector3(0.6f, 0.6f, 0.6f), lidMaterial,
-                solid: true, Quaternion.Euler(0f, -12f, 0f));
+            GameObject[] crates =
+            {
+                BuildProp(parent, "Crate", PrimitiveType.Cube, basePosition + new Vector3(0f, 0.5f, 0f), Vector3.one, crateMaterial, solid: true),
+                BuildProp(parent, "Crate", PrimitiveType.Cube, basePosition + new Vector3(0.1f * inward.x, 0.35f, 1.0f * inward.y),
+                    new Vector3(0.7f, 0.7f, 0.7f), lidMaterial, solid: true, Quaternion.Euler(0f, 18f, 0f)),
+                BuildProp(parent, "Crate", PrimitiveType.Cube, basePosition + new Vector3(0.05f, 1.3f, -0.05f), new Vector3(0.6f, 0.6f, 0.6f), lidMaterial,
+                    solid: true, Quaternion.Euler(0f, -12f, 0f)),
+            };
+
+            if (_kit)
+            {
+                Color[] paints = { new(0.85f, 0.45f, 0.1f), new(0.35f, 0.4f, 0.3f), new(0.6f, 0.62f, 0.64f) };
+                for (int i = 0; i < crates.Length; i++)
+                {
+                    ShipInteriorKit.Skin(crates[i], "crate", paints[i]);
+                }
+            }
         }
 
         /// <summary>
@@ -1203,8 +1388,17 @@ namespace HullBreach.Editor
             BuildWall(corridor.transform, $"{name}_East", new Vector3(1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length), visible: false);
             BuildWall(corridor.transform, $"{name}_West", new Vector3(-1.5f, 1.5f, centerZ), new Vector3(0.3f, 3f, length), visible: false);
 
-            BuildCorridorVisuals(corridor.transform, centerZ, length);
-            BuildCorridorLighting(corridor.transform, centerZ, length);
+            if (_kit)
+            {
+                char to = (char)('A' + Mathf.RoundToInt((centerZ + length / 2f + SectionHalfDepth) / (2f * SectionHalfDepth + CorridorLength)));
+                ShipInteriorKit.BuildCorridor(corridor.transform, name, centerZ, length, DoorwayHalfWidth, DoorwayHeight,
+                    Color.white, Color.white, to, Mathf.RoundToInt(centerZ));
+            }
+            else
+            {
+                BuildCorridorVisuals(corridor.transform, centerZ, length);
+                BuildCorridorLighting(corridor.transform, centerZ, length);
+            }
 
             // Low hull drone along the corridor, and a long narrow reverb. Two zones, because a
             // single sphere can't cover a 28m tube without spilling far into both rooms.
