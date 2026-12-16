@@ -588,11 +588,165 @@ def decals():
     print("wrote decals")
 
 
+# ---------------------------------------------------------------- grime
+# Dirt, leaks and wear projected over the clean kit so no two bays look stamped
+# from the same mould. Not tileable: each is a one-off blot with soft edges.
+
+def _smooth(e0, e1, x):
+    if np.isscalar(e0) and np.isscalar(e1) and e1 == e0:
+        return np.where(x >= e0, 1.0, 0.0) + np.zeros_like(x, dtype=float)
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _rgba(colour, alpha, jitter=None):
+    h, w = alpha.shape
+    c = np.ones((h, w, 3)) * np.array(colour, float)
+    if jitter is not None:
+        c *= (0.75 + 0.5 * jitter)[..., None]
+    a = np.dstack([c, np.clip(alpha, 0, 1) * 255])
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def _edge_fade(h, w, mx, my):
+    y = np.linspace(0, 1, h)[:, None]
+    x = np.linspace(0, 1, w)[None, :]
+    return _smooth(0, mx, x) * _smooth(0, mx, 1 - x) * _smooth(0, my, y) * _smooth(0, my, 1 - y)
+
+
+def wall_base_grime(seed):
+    """Kicked-up dirt and damp along the foot of a wall, 4m x 1m. Row 0 is the top."""
+    global rng
+    rng = np.random.default_rng(seed)
+    h, w = 256, 1024
+    up = 1 - np.linspace(0, 1, h)[:, None]           # 0 at the floor, 1 at the top edge
+    reach = 0.25 + 0.55 * noise((1, w), 60)[0] ** 1.5  # how high the dirt climbs along the run
+    body = 1 - _smooth(reach * 0.4, reach, up)
+    blot = fbm((h, w), 40, 5)
+    # drips running down from the tide line
+    drips = noise((1, w), 14)[0]
+    drips = _smooth(0.7, 0.95, drips)[None, :] * _smooth(reach + 0.25, reach - 0.05, up) * (1 - up * 0.5)
+    alpha = (body * (0.35 + 0.75 * blot) + drips * 0.3 * blot) * _edge_fade(h, w, 0.12, 0.0)
+    return _rgba((78, 64, 46), np.clip(alpha * 1.1, 0, 0.95), fbm((h, w), 20, 4))
+
+
+def leak_streak(seed, colour):
+    """A stain running down a wall from a seam or bolt, 0.5m x 2m."""
+    global rng
+    rng = np.random.default_rng(seed)
+    h, w = 1024, 256
+    y = np.linspace(0, 1, h)[:, None]
+    x = np.linspace(-1, 1, w)[None, :]
+    # a few rivulets, each wandering a little and fading at its own length
+    alpha = np.zeros((h, w))
+    for _ in range(rng.integers(3, 7)):
+        x0 = rng.normal(0, 0.18)
+        wander = (noise((h, 1), 90)[:, 0][:, None] - 0.5) * 0.25
+        width = rng.uniform(0.08, 0.3) * (1 - 0.5 * y)
+        length = rng.uniform(0.35, 1.0)
+        r = np.exp(-((x - x0 - wander * y) / width) ** 2)
+        alpha = np.maximum(alpha, r * (1 - _smooth(length * 0.5, length, y)) * rng.uniform(0.5, 1.0))
+    source = np.exp(-((x / 0.35) ** 2) - ((y - 0.02) / 0.05) ** 2)  # the crust where it comes out
+    alpha = np.maximum(alpha, source) * (0.55 + 0.6 * fbm((h, w), 30, 4))
+    return _rgba(colour, alpha * _edge_fade(h, w, 0.05, 0.02) * 0.9, fbm((h, w), 25, 4))
+
+
+def floor_stain(seed, colour, strength=0.85):
+    """An irregular blot: spilled oil, coolant residue, ground-in dirt."""
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    rad = np.sqrt(x * x + y * y) + (fbm((n, n), 60, 5) - 0.5) * 0.9
+    alpha = 1 - _smooth(0.25, 0.85, rad)
+    alpha *= 0.4 + 0.8 * fbm((n, n), 18, 5)
+    # a darker rim where a spill dried
+    alpha += np.exp(-((rad - 0.55) / 0.08) ** 2) * 0.12 * fbm((n, n), 25, 3)
+    return _rgba(colour, alpha * _edge_fade(n, n, 0.1, 0.1) * strength, fbm((n, n), 30, 4))
+
+
+def puddle(seed):
+    """Standing water. Mostly carried by the high-smoothness decal material."""
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    rad = np.sqrt((x * 1.0) ** 2 + (y * 1.6) ** 2) + (fbm((n, n), 50, 5) - 0.5) * 0.7
+    alpha = 1 - _smooth(0.45, 0.6, rad)
+    return _rgba((22, 24, 24), alpha * 0.7 * _edge_fade(n, n, 0.08, 0.08))
+
+
+def scorch(seed):
+    global rng
+    rng = np.random.default_rng(seed)
+    n = 512
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    ang = np.arctan2(y, x)
+    rays = 0.85 + 0.15 * np.sin(ang * 5 + 6 * fbm((n, n), 60, 3)) * fbm((n, n), 40, 3)
+    rad = np.sqrt(x * x + y * y) / rays + (fbm((n, n), 30, 5) - 0.5) * 0.6
+    alpha = 1 - _smooth(0.15, 0.8, rad)
+    soot = _smooth(0.6, 0.0, rad)
+    img = np.dstack([np.full((n, n), 50.0) * (1 - soot) + 8 * soot,
+                     np.full((n, n), 38.0) * (1 - soot) + 7 * soot,
+                     np.full((n, n), 26.0) * (1 - soot) + 6 * soot,
+                     np.clip(alpha * _edge_fade(n, n, 0.08, 0.08), 0, 1) * 235])
+    return Image.fromarray(img.clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def wear_path(seed):
+    """Boots wearing the paint off the deck between doors: lighter, streaky along the path. 2m x 8m."""
+    global rng
+    rng = np.random.default_rng(seed)
+    h, w = 1024, 256
+    x = np.linspace(-1, 1, w)[None, :]
+    wander = (noise((h, 1), 120)[:, 0][:, None] - 0.5) * 0.5
+    core = np.exp(-((x - wander) / 0.45) ** 2)
+    streaks = fbm((h, w), 12, 4, stretch=(0.15, 1.0))
+    alpha = core * (0.3 + 0.9 * streaks) * _edge_fade(h, w, 0.2, 0.08)
+    return _rgba((150, 148, 140), alpha * 0.6, streaks)
+
+
+def wall_wash(seed):
+    """Big soft discolouration for upper wall panels: smoke, damp, years of handling. 3m x 1.5m."""
+    global rng
+    rng = np.random.default_rng(seed)
+    h, w = 512, 1024
+    big = fbm((h, w), 110, 4)
+    fine = fbm((h, w), 14, 4)
+    alpha = _smooth(0.34, 0.68, big) * (0.45 + 0.7 * fine)
+    # damp collects low and drains in faint vertical runs
+    runs = fbm((h, w), 10, 3, stretch=(0.08, 1.0))
+    alpha = alpha * (0.7 + 0.5 * runs)
+    return _rgba((46, 40, 32), np.clip(alpha, 0, 1) * 0.85 * _edge_fade(h, w, 0.25, 0.25), fine)
+
+
+def grime():
+    jobs = []
+    for i in range(3):
+        jobs.append((f"grime_wash_{i}", wall_wash(980 + i)))
+    for i in range(3):
+        jobs.append((f"grime_wallbase_{i}", wall_base_grime(900 + i)))
+    for i in range(4):
+        jobs.append((f"grime_rust_{i}", leak_streak(910 + i, (112, 58, 26))))
+        jobs.append((f"grime_damp_{i}", leak_streak(920 + i, (34, 34, 30))))
+    for i in range(4):
+        jobs.append((f"grime_stain_{i}", floor_stain(930 + i, (26, 22, 17))))
+    jobs.append(("grime_oil_0", floor_stain(940, (8, 8, 9), 0.95)))
+    jobs.append(("grime_coolant_0", floor_stain(941, (40, 70, 62), 0.6)))
+    for i in range(2):
+        jobs.append((f"grime_puddle_{i}", puddle(950 + i)))
+    jobs.append(("grime_scorch_0", scorch(960)))
+    jobs.append(("grime_wear_0", wear_path(970)))
+    for name, img in jobs:
+        img.save(os.path.join(OUT, f"decal_{name}.png"), optimize=True)
+    print("wrote", len(jobs), "grime decals")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals"]
+    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime"]
     jobs = {"hull": hull_panel, "deck": deck_plate, "struct": structural, "grate": grate, "light": light_panel,
-            "space": space_backdrop, "screens": screens, "decals": decals}
+            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime}
     for j in only:
         jobs[j]()
 

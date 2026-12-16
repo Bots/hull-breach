@@ -33,8 +33,8 @@ namespace HullBreach.Gameplay
     /// </summary>
     public class DerelictAtmosphere : MonoBehaviour
     {
-        [SerializeField] private Color _fogColor = new(0.04f, 0.05f, 0.07f);
-        [SerializeField] private float _fogMeanFreePath = 22f;
+        [SerializeField] private Color _fogColor = new(0.055f, 0.055f, 0.06f); // dust and vapour, not a blue filter.
+        [SerializeField] private float _fogMeanFreePath = 17f;
         // Auto-exposure (histogram) clamped to a dark-interior range. The
         // original Fixed EV100 = 9 was an outdoor-overcast value: with ~300 lm
         // point lights the lit walls sit around 0.5 nits, and at EV 9 white
@@ -134,9 +134,9 @@ namespace HullBreach.Gameplay
             var colorAdjustments = profile.Add<ColorAdjustments>(overrides: true);
             colorAdjustments.contrast.value = 10f;
             colorAdjustments.contrast.overrideState = true;
-            colorAdjustments.colorFilter.value = new Color(0.9f, 0.95f, 1f); // slight cool tint.
+            colorAdjustments.colorFilter.value = new Color(1f, 0.97f, 0.93f); // a touch warm: lamplight on old paint, not a clean-room blue.
             colorAdjustments.colorFilter.overrideState = true;
-            colorAdjustments.saturation.value = -15f;
+            colorAdjustments.saturation.value = -6f;
             colorAdjustments.saturation.overrideState = true;
 
             var vignette = profile.Add<Vignette>(overrides: true);

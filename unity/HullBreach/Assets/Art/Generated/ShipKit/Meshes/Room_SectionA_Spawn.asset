@@ -121,14 +121,24 @@ Mesh:
       m_Extent: {x: 1, y: 0, z: 0.1500001}
   - serializedVersion: 2
     firstByte: 4344
-    indexCount: 30
+    indexCount: 24
     topology: 0
     baseVertex: 0
     firstVertex: 1368
-    vertexCount: 100
+    vertexCount: 76
     localAABB:
       m_Center: {x: 0, y: 3.275, z: 0}
       m_Extent: {x: 3.6, y: 0, z: 3.15}
+  - serializedVersion: 2
+    firstByte: 4392
+    indexCount: 6
+    topology: 0
+    baseVertex: 0
+    firstVertex: 1464
+    vertexCount: 4
+    localAABB:
+      m_Center: {x: 2.6, y: 3.275, z: 1}
+      m_Extent: {x: 1, y: 0, z: 0.14999998}
   m_Shapes:
     vertices: []
     shapes: []

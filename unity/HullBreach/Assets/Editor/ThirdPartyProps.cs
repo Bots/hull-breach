@@ -273,6 +273,13 @@ namespace HullBreach.Editor
                 box.size = wall is 'E' or 'W' ? new Vector3(sz.z, sz.y, sz.x) : sz;
             }
 
+            if (solid && y < 0.01f)
+            {
+                // Floor-standing kit gets shoved around: a few degrees off square, never parade-ground straight.
+                var r = new System.Random(Mathf.RoundToInt(cz * 97f + along * 1009f) ^ wall);
+                go.transform.RotateAround(Bounds(go).center, Vector3.up, (float)(r.NextDouble() * 2.0 - 1.0) * 6f);
+            }
+
             return go;
         }
 
