@@ -529,7 +529,7 @@ namespace HullBreach.Editor
             main.loop = true;
             main.startLifetime = 8f;
             main.startSpeed = 0.1f;
-            main.startSize = 0.03f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.02f);
             main.startColor = new Color(0.6f, 0.55f, 0.45f, 0.35f);
             main.maxParticles = 60;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
@@ -549,7 +549,9 @@ namespace HullBreach.Editor
             velocityOverLifetime.z = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
 
             ParticleSystemRenderer renderer = ps.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = new Material(Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended"));
+            // Built-in particle shaders don't draw under HDRP; this one does.
+            renderer.sharedMaterial = ShipWear.MoteMaterial();
+            renderer.maxParticleSize = 0.02f;
         }
 
         /// <summary>
