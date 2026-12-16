@@ -111,7 +111,7 @@ namespace HullBreach.Gameplay
 
             GUI.Box(new Rect(Screen.width / 2f - 150f, Screen.height / 2f - 40f, 300f, 80f), "");
             GUIStyle style = new(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 20 };
-            GUI.Label(new Rect(Screen.width / 2f - 150f, Screen.height / 2f - 40f, 300f, 80f), "DIVE COMPLETE", style);
+            GUI.Label(new Rect(Screen.width / 2f - 150f, Screen.height / 2f - 40f, 300f, 80f), "DIVE COMPLETE\n<size=12>Salvage stripped from Botsone Industries hull BN-0471</size>", style);
         }
     }
 }

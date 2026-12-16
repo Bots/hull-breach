@@ -24,7 +24,7 @@ namespace HullBreach.Editor
     /// </summary>
     internal static class ShipInteriorKit
     {
-        private const string KitRoot = "Assets/Art/Generated/ShipKit";
+        internal const string KitRoot = "Assets/Art/Generated/ShipKit";
         private const string MaterialDir = KitRoot + "/Materials";
         private const string MeshDir = KitRoot + "/Meshes";
 
@@ -46,7 +46,7 @@ namespace HullBreach.Editor
         private const float BandBottom = 0.95f;
         private const float BandTop = 1.1f;
 
-        private static Material _hull, _hullDark, _hullMid, _deck, _structural, _grate, _rubber, _lightOn, _lightOff;
+        private static Material _hull, _hullDark, _hullMid, _deck, _structural, _grate, _rubber, _lightOn, _lightOff, _lightOnWarm, _hullCorridor;
         private static readonly Dictionary<Color, Material> PaintCache = new();
         private static readonly Dictionary<string, Material> DecalCache = new();
 
@@ -84,6 +84,8 @@ namespace HullBreach.Editor
             _rubber = PlainMaterial("Rubber", new Color(0.03f, 0.03f, 0.035f), 0f, 0.25f);
             _lightOn = EmissiveMaterial("LightPanel_On", new Color(0.92f, 0.96f, 1f), 18f);
             _lightOff = EmissiveMaterial("LightPanel_Off", new Color(0.92f, 0.96f, 1f), 0.02f);
+            _lightOnWarm = EmissiveMaterial("LightPanel_OnWarm", new Color(1f, 0.84f, 0.66f), 16f);
+            _hullCorridor = LitMaterial("Hull_Corridor", "HullPanel", 2f, new Color(0.5f, 0.49f, 0.47f));
             return true;
         }
 
@@ -126,7 +128,7 @@ namespace HullBreach.Editor
             }
         }
 
-        private static Material SaveMaterial(string name, Material material)
+        internal static Material SaveMaterial(string name, Material material)
         {
             string path = $"{MaterialDir}/{name}.mat";
             Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -214,9 +216,10 @@ namespace HullBreach.Editor
             return SaveMaterial($"Glow_{ColorUtility.ToHtmlStringRGB(color)}_{intensity:0}{(screenTexture == null ? "" : "_" + screenTexture)}", m);
         }
 
-        private static Material DecalMaterial(string texture)
+        private static Material DecalMaterial(string texture, float smoothness = 0.35f)
         {
-            if (DecalCache.TryGetValue(texture, out Material m))
+            string key = smoothness == 0.35f ? texture : $"{texture}_s{smoothness * 100f:0}";
+            if (DecalCache.TryGetValue(key, out Material m))
             {
                 return m;
             }
@@ -227,18 +230,18 @@ namespace HullBreach.Editor
                 return null;
             }
 
-            m = new Material(Shader.Find("HDRP/Decal")) { name = "Decal_" + texture };
+            m = new Material(Shader.Find("HDRP/Decal")) { name = "Decal_" + key };
             m.SetTexture("_BaseColorMap", tex);
             m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_AffectAlbedo", 1f);
             m.SetFloat("_AffectNormal", 0f);
             m.SetFloat("_AffectSmoothness", 1f);
-            m.SetFloat("_SmoothnessRemapMin", 0.35f);
-            m.SetFloat("_SmoothnessRemapMax", 0.35f);
+            m.SetFloat("_SmoothnessRemapMin", smoothness);
+            m.SetFloat("_SmoothnessRemapMax", smoothness);
             m.SetFloat("_DecalBlend", 1f);
             HDMaterial.ValidateMaterial(m);
             m = SaveMaterial(m.name, m);
-            DecalCache[texture] = m;
+            DecalCache[key] = m;
             return m;
         }
 
@@ -426,7 +429,7 @@ namespace HullBreach.Editor
 
         // A wall run, seen from inside the space: from `from` to `to` along the floor,
         // facing `inward`. Builds the colour-blocked panel stack up to `top`.
-        private static void WallRun(MeshBuilder mb, Vector3 from, Vector3 to, float top, Material band, float bottom = 0f)
+        private static void WallRun(MeshBuilder mb, Vector3 from, Vector3 to, float top, Material band, float bottom = 0f, Material upper = null)
         {
             void Strip(float y0, float y1, Material m)
             {
@@ -443,7 +446,7 @@ namespace HullBreach.Editor
             Strip(0f, KickTop, _structural);
             Strip(KickTop, BandBottom, _hullMid);
             Strip(BandBottom, BandTop, band);
-            Strip(BandTop, top, _hull);
+            Strip(BandTop, top, upper ?? _hull);
         }
 
         // ------------------------------------------------------------ rooms
@@ -579,16 +582,13 @@ namespace HullBreach.Editor
                 }
             }
 
-            // Conduit runs under the chamfer on both side walls, with clamps at each rib.
-            foreach (float s in new[] { -1f, 1f })
-            {
-                mb.Box(new Vector3(s * (w - 0.2f), 2.62f, cz), new Vector3(0.12f, 0.12f, 2f * w), _hullDark);
-                mb.Box(new Vector3(s * (w - 0.38f), 2.7f, cz), new Vector3(0.16f, 0.16f, 2f * w), _structural);
-                mb.Box(new Vector3(s * (w - 0.12f), 0.5f, cz), new Vector3(0.08f, 0.1f, 2f * w), _rubber);
-            }
+            // Conduit runs under the chamfer: ShipWear.PipeRoom lays them once the props are in.
 
             // Ceiling light housings between beams.
-            var fixtures = new List<(Vector3 pos, bool on)>();
+            // Old tubes drift apart: every fixture gets its own colour temperature and output, a
+            // few run warm on replacement tubes, and one per room is on its way out (flickers).
+            var fixtures = new List<(Vector3 pos, bool on, Color color, float lumens)>();
+            var lr = new System.Random(letter * 104729);
             int k = 0;
             foreach (float fz in new[] { -3f, 3f, -1f, 1f })
             {
@@ -602,10 +602,15 @@ namespace HullBreach.Editor
                     Vector3 p = new(fx, RoomCeiling, cz + fz);
                     bool on = k >= deadFixtures;
                     k++;
+                    bool warm = lr.NextDouble() < 0.3;
+                    Color tint = warm
+                        ? Color.Lerp(new Color(1f, 0.82f, 0.62f), new Color(1f, 0.9f, 0.76f), (float)lr.NextDouble())
+                        : Color.Lerp(new Color(0.86f, 0.93f, 1f), new Color(0.97f, 0.97f, 0.95f), (float)lr.NextDouble());
+                    float lumens = 2200f * Mathf.Lerp(0.65f, 1.15f, (float)lr.NextDouble());
                     mb.Box(p + Vector3.down * 0.06f, new Vector3(2.2f, 0.12f, 0.42f), _structural, top: false);
                     mb.Face(p + new Vector3(-1f, -0.125f, -0.15f), p + new Vector3(-1f, -0.125f, 0.15f), p + new Vector3(1f, -0.125f, 0.15f), p + new Vector3(1f, -0.125f, -0.15f),
-                        on ? _lightOn : _lightOff, p + Vector3.down * 2f);
-                    fixtures.Add((p + Vector3.down * 0.14f, on));
+                        on ? (warm ? _lightOnWarm : _lightOn) : _lightOff, p + Vector3.down * 2f);
+                    fixtures.Add((p + Vector3.down * 0.14f, on, tint, lumens));
                 }
             }
 
@@ -617,17 +622,33 @@ namespace HullBreach.Editor
 
             // Bounce fill: light off the deck lifting the ceiling out of pure black (what
             // real GI would do; much cheaper than tracing it).
-            Light bounce = AreaLight(room.transform, new Vector3(0f, 0.05f, cz), new Vector2(10f, 10f), 160f, new Color(0.75f, 0.8f, 0.88f), shadows: false);
+            Light bounce = AreaLight(room.transform, new Vector3(0f, 0.05f, cz), new Vector2(10f, 10f), 160f, new Color(0.84f, 0.82f, 0.79f), shadows: false);
             bounce.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
             bounce.name = "BounceFill";
 
-            foreach ((Vector3 pos, bool on) in fixtures)
+            int flickerAt = lr.Next(deadFixtures, fixtures.Count);
+            for (int i = 0; i < fixtures.Count; i++)
             {
-                if (on)
+                (Vector3 pos, bool on, Color tint, float lumens) = fixtures[i];
+                if (!on)
                 {
-                    AreaLight(room.transform, pos, new Vector2(2f, 0.3f), 2200f, new Color(0.9f, 0.95f, 1f), shadows: true);
+                    continue;
+                }
+
+                Light l = AreaLight(room.transform, pos, new Vector2(2f, 0.3f), lumens, tint, shadows: true);
+                if (i == flickerAt)
+                {
+                    var flicker = l.gameObject.AddComponent<HullBreach.Gameplay.LightFlicker>();
+                    var so = new SerializedObject(flicker);
+                    so.FindProperty("_light").objectReferenceValue = l;
+                    so.FindProperty("_baseIntensity").floatValue = lumens;
+                    so.FindProperty("_flickerAmount").floatValue = lumens * 0.25f;
+                    so.FindProperty("_dropoutChancePerSecond").floatValue = 0.25f;
+                    so.ApplyModifiedPropertiesWithoutUndo();
                 }
             }
+
+            ShipWear.WeatherRoom(room.transform, cz, letter, northDoor, southDoor, doorHalf);
 
             ReflectionProbe(room.transform, new Vector3(0f, 1.6f, cz), new Vector3(2f * w, RoomCeiling, 2f * w));
 
@@ -881,16 +902,32 @@ namespace HullBreach.Editor
             }
 
             const float distance = 45f;
+            Transform spaceRoot = ShipWear.VariantRoot(parent, "View_Space", HullBreach.Gameplay.ShipVariantRoot.Variant.Space);
+            Transform planetRoot = ShipWear.VariantRoot(parent, "View_Planet", HullBreach.Gameplay.ShipVariantRoot.Variant.Crashed);
+            Backdrop(spaceRoot, "SpaceBackdrop", _space, new Vector3(side * (w + distance), 1.8f, z), side, new Vector2(150f, 75f));
+            // The planet's near ridgeline sits about a third of the way up its image: drop
+            // it to eye height so the window frames the ground, not just sky.
+            Backdrop(planetRoot, "PlanetBackdrop", ShipWear.Planet(), new Vector3(side * (w + distance), 9.1f, z), side, new Vector2(100f, 50f));
+
+            // Dusk light falling in through the glass.
+            Light glow = AreaLight(planetRoot, new Vector3(side * (w - 0.3f), (BandTop + WindowTop) / 2f, z), new Vector2(3.6f, 1.2f), 1400f,
+                new Color(1f, 0.82f, 0.62f), shadows: false);
+            glow.transform.rotation = Quaternion.LookRotation(new Vector3(-side, -0.3f, 0f));
+            glow.name = "WindowDaylight";
+        }
+
+        private static void Backdrop(Transform parent, string name, Material mat, Vector3 pos, int side, Vector2 size)
+        {
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "SpaceBackdrop";
+            quad.name = name;
             Object.DestroyImmediate(quad.GetComponent<Collider>());
             quad.transform.SetParent(parent, false);
-            quad.transform.position = new Vector3(side * (w + distance), 1.8f, z);
+            quad.transform.position = pos;
             // Quad faces -Z; turn it to face back toward the room.
             quad.transform.rotation = Quaternion.Euler(0f, side > 0 ? 90f : -90f, 0f);
-            quad.transform.localScale = new Vector3(150f, 75f, 1f);
+            quad.transform.localScale = new Vector3(size.x, size.y, 1f);
             var r = quad.GetComponent<MeshRenderer>();
-            r.sharedMaterial = _space;
+            r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
         }
@@ -930,7 +967,7 @@ namespace HullBreach.Editor
                 // Wall: seen from inside, the east wall (s=+1) runs -Z -> +Z.
                 Vector3 a = new(s * CorridorHalf, 0f, s > 0 ? z0 : z1);
                 Vector3 b = new(s * CorridorHalf, 0f, s > 0 ? z1 : z0);
-                WallRun(mb, a, b, CorridorWallTop, bandMat);
+                WallRun(mb, a, b, CorridorWallTop, bandMat, upper: _hullCorridor); // grubbier than the rooms: no one cleans the crawlways
 
                 Vector3 lo0 = new(s * CorridorHalf, CorridorWallTop, s > 0 ? z0 : z1);
                 Vector3 lo1 = new(s * CorridorHalf, CorridorWallTop, s > 0 ? z1 : z0);
@@ -953,8 +990,6 @@ namespace HullBreach.Editor
             // Conduits low on both walls, and a cable tray on the ceiling.
             foreach (float s in new[] { -1f, 1f })
             {
-                mb.Box(new Vector3(s * (CorridorHalf - 0.08f), 0.42f, cz), new Vector3(0.1f, 0.1f, length), _hullDark);
-                mb.Box(new Vector3(s * (CorridorHalf - 0.07f), 0.58f, cz), new Vector3(0.08f, 0.08f, length), _rubber);
                 mb.Box(new Vector3(s * (CorridorHalf - 0.1f), 1.85f, cz), new Vector3(0.14f, 0.1f, length), _structural);
             }
 
@@ -996,6 +1031,13 @@ namespace HullBreach.Editor
 
             GameObject corridor = mb.Build($"Corridor_{name}", parent, "CorridorStructure");
 
+            int lseed = 7;
+            foreach (char c in name)
+            {
+                lseed = lseed * 31 + c;
+            }
+
+            var lr = new System.Random(lseed);
             foreach ((Vector3 pos, bool on, bool flicker) in lights)
             {
                 if (!on)
@@ -1003,7 +1045,9 @@ namespace HullBreach.Editor
                     continue;
                 }
 
-                Light l = AreaLight(corridor.transform, pos, new Vector2(0.24f, 1.3f), 650f, new Color(0.85f, 0.92f, 1f), shadows: false);
+                float warmth = (float)lr.NextDouble();
+                Color tint = warmth < 0.3f ? new Color(1f, 0.86f, 0.7f) : Color.Lerp(new Color(0.85f, 0.92f, 1f), new Color(0.96f, 0.96f, 0.94f), warmth);
+                Light l = AreaLight(corridor.transform, pos, new Vector2(0.24f, 1.3f), 650f * Mathf.Lerp(0.6f, 1.1f, (float)lr.NextDouble()), tint, shadows: false);
                 if (flicker)
                 {
                     var f = l.gameObject.AddComponent<HullBreach.Gameplay.LightFlicker>();
@@ -1018,7 +1062,7 @@ namespace HullBreach.Editor
             ReflectionProbe(corridor.transform, new Vector3(0f, 1.3f, cz), new Vector3(2f * CorridorHalf, CorridorCeiling, length));
             foreach (float s in new[] { -1f, 1f })
             {
-                Light bounce = AreaLight(corridor.transform, new Vector3(0f, 0.05f, cz + s * length / 4f), new Vector2(2.4f, length / 2f - 0.5f), 70f, new Color(0.75f, 0.8f, 0.88f), shadows: false);
+                Light bounce = AreaLight(corridor.transform, new Vector3(0f, 0.05f, cz + s * length / 4f), new Vector2(2.4f, length / 2f - 0.5f), 70f, new Color(0.84f, 0.82f, 0.79f), shadows: false);
                 bounce.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
                 bounce.name = "BounceFill";
             }
@@ -1046,6 +1090,9 @@ namespace HullBreach.Editor
 
             Decal(corridor.transform, "decal_warn_vacuum", new Vector3(CorridorHalf, 1.45f, z0 + 1.3f), Quaternion.Euler(0f, 90f, 0f), new Vector2(0.45f, 0.45f));
             Decal(corridor.transform, "decal_warn_voltage", new Vector3(-CorridorHalf, 1.45f, z1 - 1.3f), Quaternion.Euler(0f, -90f, 0f), new Vector2(0.45f, 0.45f));
+            ShipWear.WeatherCorridor(corridor.transform, name, cz, length, CorridorHalf, CorridorWallTop, CorridorCeiling);
+            ShipWear.PipeCorridor(corridor.transform, name, cz, length, CorridorHalf);
+            ShipWear.TracesCorridor(corridor.transform, cz, length);
         }
 
         private static Vector2[] Offset(Vector2[] profile, float inset)
@@ -1130,7 +1177,7 @@ namespace HullBreach.Editor
 
         // ------------------------------------------------------------ lights, probes, decals
 
-        private static Light AreaLight(Transform parent, Vector3 worldPos, Vector2 size, float lumens, Color color, bool shadows)
+        internal static Light AreaLight(Transform parent, Vector3 worldPos, Vector2 size, float lumens, Color color, bool shadows)
         {
             var go = new GameObject("CeilingLight");
             go.transform.SetParent(parent, false);
@@ -1168,12 +1215,13 @@ namespace HullBreach.Editor
         /// The projector looks along its local +Z, so for a wall the rotation
         /// faces INTO the wall, and for the floor it is Euler(90,0,0).
         /// </summary>
-        internal static void Decal(Transform parent, string texture, Vector3 worldPos, Quaternion rotation, Vector2 size, float depth = 0.3f, Vector2? tiles = null)
+        internal static DecalProjector Decal(Transform parent, string texture, Vector3 worldPos, Quaternion rotation, Vector2 size, float depth = 0.3f, Vector2? tiles = null,
+            float smoothness = 0.35f)
         {
-            Material m = DecalMaterial(texture);
+            Material m = DecalMaterial(texture, smoothness);
             if (m == null)
             {
-                return;
+                return null;
             }
 
             var go = new GameObject("Decal_" + texture);
@@ -1190,6 +1238,8 @@ namespace HullBreach.Editor
             {
                 p.uvScale = tiles.Value; // repeats the (clamped) texture across the projector via its UV transform
             }
+
+            return p;
         }
     }
 }

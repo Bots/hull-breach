@@ -16,7 +16,7 @@ namespace HullBreach.Core
         private const float StartZ = -4f;
         private const float EndZ = 164f;
         private const float Speed = 4f; // m/s, a brisk walk
-        private const float Warmup = 3f;
+        private const float Warmup = 6f; // spent turning a full circle, so first-sight shader/texture loads in A don't land in the numbers
 
         private readonly List<(float z, float ms)> _samples = new();
         private Camera _cam;
@@ -33,6 +33,28 @@ namespace HullBreach.Core
             var go = new GameObject("PerfFlythrough");
             DontDestroyOnLoad(go);
             go.AddComponent<PerfFlythrough>();
+        }
+
+        /// <summary>Linear HDR render target to an sRGB PNG (the camera output is already tonemapped).</summary>
+        private static void SaveTarget(RenderTexture rt, string path)
+        {
+            RenderTexture prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var hdr = new Texture2D(rt.width, rt.height, TextureFormat.RGBAFloat, false, true);
+            hdr.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = prev;
+            Color[] px = hdr.GetPixels();
+            for (int i = 0; i < px.Length; i++)
+            {
+                Color c = px[i].gamma;
+                px[i] = new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
+            }
+
+            var ldr = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            ldr.SetPixels(px);
+            System.IO.File.WriteAllBytes(path, ldr.EncodeToPNG());
+            Destroy(hdr);
+            Destroy(ldr);
         }
 
         private void Start()
@@ -52,6 +74,14 @@ namespace HullBreach.Core
 
             // -hbres WxH renders into a fixed-size target, so a tiling WM can't change the resolution measured.
             string[] args = System.Environment.GetCommandLineArgs();
+
+            // Offline there's no ShipCondition to roll the variant: -hbcrash measures the crashed ship.
+            if (System.Array.IndexOf(args, "-hbcrash") >= 0)
+            {
+                HullBreach.Gameplay.ShipVariantRoot.ApplyAll(true);
+                Debug.Log("[PERF] variant: crashed");
+            }
+
             int i = System.Array.IndexOf(args, "-hbres");
             if (i >= 0 && i + 1 < args.Length)
             {
@@ -60,11 +90,15 @@ namespace HullBreach.Core
             }
         }
 
+        private static readonly float[] ShotZ = { -3f, 2f, 20f, 38f, 42f, 78f, 118f, 158f };
+        private int _shot;
+
         private void Update()
         {
             _t += Time.unscaledDeltaTime;
             if (_t < Warmup)
             {
+                transform.SetPositionAndRotation(new Vector3(0.4f, 1.65f, StartZ), Quaternion.Euler(0f, _t / Warmup * 360f, 0f));
                 return;
             }
 
@@ -73,6 +107,23 @@ namespace HullBreach.Core
             float yaw = Mathf.Sin(_t * 0.6f) * 35f;
             transform.SetPositionAndRotation(new Vector3(0.4f, 1.65f, z), Quaternion.Euler(0f, yaw, 0f));
             _samples.Add((z, Time.unscaledDeltaTime * 1000f));
+
+            // -hbshot <dir>: also save a frame in each room, to check effects that only render in the player.
+            int si = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-hbshot");
+            if (si >= 0 && _shot < ShotZ.Length && z >= ShotZ[_shot])
+            {
+                string path = System.IO.Path.Combine(System.Environment.GetCommandLineArgs()[si + 1], $"run_{_shot}.png");
+                if (_cam.targetTexture == null)
+                {
+                    ScreenCapture.CaptureScreenshot(path);
+                }
+                else
+                {
+                    SaveTarget(_cam.targetTexture, path); // -hbres renders offscreen: the screen itself is black
+                }
+
+                _shot++;
+            }
 
             if (z >= EndZ)
             {

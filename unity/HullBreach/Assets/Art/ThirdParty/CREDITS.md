@@ -15,6 +15,11 @@ utility_box_02, metal_tool_chest, fire_alarm, korean_fire_extinguisher_01,
 security_camera_01, vintage_spacecraft_instrument, old_military_compressor,
 portable_generator, worn_metal_rack
 
+Organic set for the crashed-planet variant, downloaded 2026-12-16:
+- Textures (1K): mossy_rock, lichen_rock, rock_pitted_mossy, roots, mud_forest, brown_mud_02
+- Models (1K FBX): moss_01, fern_02, rock_moss_set_01, single_root, boulder_01,
+  root_cluster_01, root_cluster_02, pine_roots
+
 ## ambientCG (https://ambientcg.com), CC0
 `AmbientCG/MetalWalkway013/`: MetalWalkway013 (2K JPG)
 

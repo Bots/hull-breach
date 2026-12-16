@@ -24,6 +24,10 @@ save file, not per-run.
 > Milestone A in [`docs/ROADMAP.md`](docs/ROADMAP.md). The MVP leaves them
 > out on purpose (see [`docs/MVP_PLAN.md`](docs/MVP_PLAN.md)).
 
+The derelicts are abandoned salvage tenders built by **Botsone Industries**
+("Built to hold"). Their branding is all over the ship. See
+[`docs/LORE.md`](docs/LORE.md).
+
 Inspiration: Destiny raid encounter design (asymmetric information,
 synchronized action, role rotation) crossed with the "friendslop" co-op
 extraction genre (Lethal Company, R.E.P.O., Content Warning).

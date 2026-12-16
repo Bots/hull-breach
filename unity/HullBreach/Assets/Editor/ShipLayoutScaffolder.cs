@@ -84,6 +84,7 @@ namespace HullBreach.Editor
             NetworkObject cipherLockRoomPrefab = CreateCipherLockRoomPrefab();
             NetworkObject deadMansSwitchRoomPrefab = CreateDeadMansSwitchRoomPrefab();
             NetworkObject buttonPrefab = CreateTestButtonPrefab();
+            CreateShipConditionPrefab();
 
             WireDiveScene(buttonPrefab, airlock1Prefab, airlock2Prefab, airlock3Prefab, airlock4Prefab,
                 puzzleRoomPrefab, cipherLockRoomPrefab, deadMansSwitchRoomPrefab);
@@ -91,6 +92,23 @@ namespace HullBreach.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("ShipLayoutScaffolder: MVP ship layout done.");
+        }
+
+        private const string ShipConditionPrefabPath = "Assets/Prefabs/ShipCondition.prefab";
+
+        /// <summary>The networked coin flip for this run's ship condition (space or crashed).</summary>
+        private static void CreateShipConditionPrefab()
+        {
+            if (AssetDatabase.LoadAssetAtPath<NetworkObject>(ShipConditionPrefabPath) != null)
+            {
+                return;
+            }
+
+            GameObject root = new("ShipCondition");
+            root.AddComponent<NetworkObject>();
+            root.AddComponent<ShipCondition>();
+            PrefabUtility.SaveAsPrefabAsset(root, ShipConditionPrefabPath);
+            Object.DestroyImmediate(root);
         }
 
         // --- Reused from the old DiveSceneScaffolder (same prefab, same path -- this scaffolder supersedes it) ---
@@ -661,6 +679,10 @@ namespace HullBreach.Editor
 
             GameObject root = new("ShipLayout");
             root.AddComponent<DerelictAtmosphere>();
+            if (_kit)
+            {
+                ShipWear.CrashScene(root.transform);
+            }
 
             AccentMaterialCache.Clear();
 
@@ -751,6 +773,7 @@ namespace HullBreach.Editor
             GameObject bootstrapGo = new("DiveSceneBootstrap");
             DiveSceneBootstrap bootstrap = bootstrapGo.AddComponent<DiveSceneBootstrap>();
             var so = new SerializedObject(bootstrap);
+            so.FindProperty("_shipConditionPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<NetworkObject>(ShipConditionPrefabPath);
             so.FindProperty("_testButtonPrefab").objectReferenceValue = buttonPrefab;
             so.FindProperty("_testButtonSpawnPosition").vector3Value = new Vector3(2f, 1f, SectionAZ);
             so.FindProperty("_airlockPrefab").objectReferenceValue = airlock1Prefab;
@@ -811,6 +834,26 @@ namespace HullBreach.Editor
             BuildEmergencyLighting(section.transform, centerZ, theme);
             BuildDustMotes(section.transform, centerZ);
             BuildSectionDressing(section.transform, centerZ, theme);
+            if (_kit)
+            {
+                ShipWear.ScatterDebris(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5), northDoor, southDoor,
+                    theme.Dressing == SectionDressing.Extraction ? 4f : 2.5f);
+            }
+            if (_kit)
+            {
+                BotsoneBranding.BrandRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5));
+            }
+            if (_kit)
+            {
+                ShipWear.PipeRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5),
+                    theme.Dressing == SectionDressing.Spawn ? 1 : theme.Dressing == SectionDressing.Extraction ? -1 : 0);
+                ShipWear.TracesRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5), northDoor, southDoor);
+            }
+            if (_kit)
+            {
+                ShipWear.CrashRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5), northDoor, southDoor, DoorwayHalfWidth,
+                    theme.Dressing == SectionDressing.Extraction ? 4f : 2.5f, theme.Dressing == SectionDressing.Spawn ? 1 : theme.Dressing == SectionDressing.Extraction ? -1 : 0);
+            }
 
             // A bare 12x12x3 m metal room: short, bright reflections. Reverb zones are spheres,
             // so full strength covers the floor and it fades out through the doorways.
@@ -1406,6 +1449,8 @@ namespace HullBreach.Editor
                 char to = (char)('A' + Mathf.RoundToInt((centerZ + length / 2f + SectionHalfDepth) / (2f * SectionHalfDepth + CorridorLength)));
                 ShipInteriorKit.BuildCorridor(corridor.transform, name, centerZ, length, DoorwayHalfWidth, DoorwayHeight,
                     Color.white, Color.white, to, Mathf.RoundToInt(centerZ));
+                BotsoneBranding.BrandCorridor(corridor.transform, centerZ, length);
+                ShipWear.CrashCorridor(corridor.transform, name, centerZ, length);
             }
             else
             {

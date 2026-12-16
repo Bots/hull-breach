@@ -31,6 +31,9 @@ namespace HullBreach.Editor
             ("C_puzzle", new Vector3(-1.2f, 1.65f, 75.3f), new Vector3(0f, 1f, 82f)),
             ("D_plates", new Vector3(3f, 1.75f, 115.5f), new Vector3(-0.5f, 0.2f, 120f)),
             ("door_AB", new Vector3(0.6f, 1.65f, 3.2f), new Vector3(0f, 1.3f, 8f)),
+            ("brand_poster", new Vector3(-3.5f, 1.65f, 1.1f), new Vector3(-5.85f, 1.65f, 1.1f)),
+            ("brand_logo", new Vector3(3.6f, 1.65f, -2f), new Vector3(4.2f, 1.8f, -5.85f)),
+            ("brand_stencil", new Vector3(-0.6f, 1.5f, 15f), new Vector3(1.35f, 1.4f, 15f)),
         };
 
         [MenuItem("Tools/Hull Breach/Debug/Capture Screenshots")]
@@ -52,6 +55,21 @@ namespace HullBreach.Editor
                     var vol = volumeGo.AddComponent<UnityEngine.Rendering.Volume>();
                     vol.isGlobal = true;
                     vol.profile = atmosphere.BuildProfile();
+                }
+
+                // HB_CRASH=1 shoots the crashed-on-a-planet variant (ShipCondition picks it at runtime).
+                if (System.Environment.GetEnvironmentVariable("HB_CRASH") == "1")
+                {
+                    HullBreach.Gameplay.ShipVariantRoot.ApplyAll(true);
+                    var crash = Object.FindFirstObjectByType<HullBreach.Gameplay.CrashAtmosphere>();
+                    if (crash != null)
+                    {
+                        var crashVol = new GameObject("ScreenshotCrashVolume").AddComponent<UnityEngine.Rendering.Volume>();
+                        crashVol.isGlobal = true;
+                        crashVol.priority = 5f;
+                        crashVol.profile = crash.BuildProfile();
+                        crashVol.transform.SetParent(volumeGo != null ? volumeGo.transform : null);
+                    }
                 }
 
                 // Doors and puzzle rooms are network-spawned at runtime by DiveSceneBootstrap;
@@ -87,7 +105,38 @@ namespace HullBreach.Editor
                 var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
 
                 string only = System.Environment.GetEnvironmentVariable("HB_SHOT");
-                foreach (var v in Views)
+                var views = new System.Collections.Generic.List<(string name, Vector3 pos, Vector3 lookAt)>(Views);
+                if (System.Environment.GetEnvironmentVariable("HB_CRASH") == "1")
+                {
+                    // the hull breaches land wherever their wall had room: frame each one
+                    foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    {
+                        Transform mound = t.name == "Breach" ? t.Find("Mound") : null;
+                        if (mound == null) continue;
+                        Bounds b = mound.GetComponent<Renderer>().bounds;
+                        float side = Mathf.Sign(b.center.x);
+                        char room = (char)('A' + Mathf.RoundToInt(b.center.z / 40f));
+                        views.Add(($"{room}_breach", new Vector3(b.center.x - side * 5.2f, 1.6f, b.center.z - 2.2f), new Vector3(side * 5.85f, 1.1f, b.center.z)));
+                    }
+                }
+
+                if (System.Environment.GetEnvironmentVariable("HB_PIPES") == "1")
+                {
+                    // close-ups of the pipework: the valve drops and a stretch of corridor conduit
+                    int n = 0;
+                    foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    {
+                        if (t.name != "ValveDrop" || n >= 3) continue;
+                        Bounds b = t.GetComponentInChildren<Renderer>().bounds;
+                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) b.Encapsulate(rr.bounds);
+                        float side = Mathf.Sign(b.center.x);
+                        views.Add(($"pipes_valve_{n++}", new Vector3(b.center.x - side * 2.6f, 1.7f, b.center.z - 1.6f), new Vector3(b.center.x, 1.6f, b.center.z + 0.3f)));
+                    }
+
+                    views.Add(("pipes_corridor", new Vector3(-0.6f, 1.1f, 12f), new Vector3(1.35f, 0.5f, 17f)));
+                }
+
+                foreach (var v in views)
                 {
                     if (!string.IsNullOrEmpty(only) && !v.name.Contains(only)) continue;
                     go.transform.position = v.pos;

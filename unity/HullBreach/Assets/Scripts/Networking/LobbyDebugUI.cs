@@ -29,9 +29,10 @@ namespace HullBreach.Networking
             // box whose real content ends around y~150. Sizing the box
             // to the actual state's content removes that dead zone.
             bool inRoom = _connector != null && !string.IsNullOrEmpty(_connector.CurrentRoomCode);
-            float height = inRoom ? 300f : 170f;
+            float height = inRoom ? 322f : 192f; // +22 for the contract line
             GUILayout.BeginArea(new Rect(20, 20, 360, height), GUI.skin.box);
             GUILayout.Label("Hull Breach -- Lobby (debug UI)", EditorBoldLabel());
+            GUILayout.Label("Contract: strip Botsone Industries hull BN-0471");
 
             if (_connector == null)
             {
