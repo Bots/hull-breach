@@ -488,14 +488,14 @@ namespace HullBreach.Editor
         }
 
         /// <summary>Round tubes with smooth normals along arbitrary curves (u in 0..1).</summary>
-        private static void BuildTubes(Transform parent, string assetName, List<(System.Func<float, Vector3> P, float radius)> curves)
+        private static GameObject BuildTubes(Transform parent, string assetName, List<(System.Func<float, Vector3> P, float radius)> curves,
+            Material material = null, string objectName = "Cables", int segs = 16, int sides = 7, float tip = 1f)
         {
             if (curves.Count == 0)
             {
-                return;
+                return null;
             }
 
-            const int segs = 16, sides = 7;
             var v = new List<Vector3>();
             var n = new List<Vector3>();
             var uv = new List<Vector2>();
@@ -520,7 +520,7 @@ namespace HullBreach.Editor
                     {
                         float ang = k * Mathf.PI * 2f / sides;
                         Vector3 dir = Mathf.Cos(ang) * side + Mathf.Sin(ang) * up;
-                        v.Add(p + dir * radius);
+                        v.Add(p + dir * radius * Mathf.Lerp(1f, tip, u));
                         n.Add(dir);
                         uv.Add(new Vector2(k / (float)sides, u));
                     }
@@ -557,10 +557,11 @@ namespace HullBreach.Editor
             }
 
             AssetDatabase.CreateAsset(mesh, path);
-            var go = new GameObject("Cables");
+            var go = new GameObject(objectName);
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = ShipInteriorKit.Rubber;
+            go.AddComponent<MeshRenderer>().sharedMaterial = material != null ? material : ShipInteriorKit.Rubber;
+            return go;
         }
     }
 }

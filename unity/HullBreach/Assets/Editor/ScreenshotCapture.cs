@@ -57,6 +57,21 @@ namespace HullBreach.Editor
                     vol.profile = atmosphere.BuildProfile();
                 }
 
+                // HB_CRASH=1 shoots the crashed-on-a-planet variant (ShipCondition picks it at runtime).
+                if (System.Environment.GetEnvironmentVariable("HB_CRASH") == "1")
+                {
+                    HullBreach.Gameplay.ShipVariantRoot.ApplyAll(true);
+                    var crash = Object.FindFirstObjectByType<HullBreach.Gameplay.CrashAtmosphere>();
+                    if (crash != null)
+                    {
+                        var crashVol = new GameObject("ScreenshotCrashVolume").AddComponent<UnityEngine.Rendering.Volume>();
+                        crashVol.isGlobal = true;
+                        crashVol.priority = 5f;
+                        crashVol.profile = crash.BuildProfile();
+                        crashVol.transform.SetParent(volumeGo != null ? volumeGo.transform : null);
+                    }
+                }
+
                 // Doors and puzzle rooms are network-spawned at runtime by DiveSceneBootstrap;
                 // place them where it would so they show up in the shots.
                 var spawned = new System.Collections.Generic.List<GameObject>();
@@ -90,7 +105,22 @@ namespace HullBreach.Editor
                 var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
 
                 string only = System.Environment.GetEnvironmentVariable("HB_SHOT");
-                foreach (var v in Views)
+                var views = new System.Collections.Generic.List<(string name, Vector3 pos, Vector3 lookAt)>(Views);
+                if (System.Environment.GetEnvironmentVariable("HB_CRASH") == "1")
+                {
+                    // the hull breaches land wherever their wall had room: frame each one
+                    foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    {
+                        Transform mound = t.name == "Breach" ? t.Find("Mound") : null;
+                        if (mound == null) continue;
+                        Bounds b = mound.GetComponent<Renderer>().bounds;
+                        float side = Mathf.Sign(b.center.x);
+                        char room = (char)('A' + Mathf.RoundToInt(b.center.z / 40f));
+                        views.Add(($"{room}_breach", new Vector3(b.center.x - side * 5.2f, 1.6f, b.center.z - 2.2f), new Vector3(side * 5.85f, 1.1f, b.center.z)));
+                    }
+                }
+
+                foreach (var v in views)
                 {
                     if (!string.IsNullOrEmpty(only) && !v.name.Contains(only)) continue;
                     go.transform.position = v.pos;

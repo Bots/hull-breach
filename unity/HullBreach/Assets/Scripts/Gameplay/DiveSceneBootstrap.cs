@@ -18,6 +18,8 @@ namespace HullBreach.Gameplay
     /// </summary>
     public class DiveSceneBootstrap : MonoBehaviour
     {
+        [Tooltip("Rolls this run's ship condition (space or crashed); spawned before anything else.")]
+        [SerializeField] private NetworkObject _shipConditionPrefab;
         [SerializeField] private NetworkObject _testButtonPrefab;
         [SerializeField] private Vector3 _testButtonSpawnPosition = new(0f, 1f, 3f);
         [SerializeField] private NetworkObject _airlockPrefab;
@@ -46,6 +48,7 @@ namespace HullBreach.Gameplay
                 return;
             }
 
+            await TrySpawn(runner, _shipConditionPrefab, Vector3.zero);
             await TrySpawn(runner, _testButtonPrefab, _testButtonSpawnPosition);
             await TrySpawn(runner, _airlockPrefab, _airlockSpawnPosition);
 

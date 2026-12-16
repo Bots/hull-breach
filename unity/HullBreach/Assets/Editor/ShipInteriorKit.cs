@@ -24,7 +24,7 @@ namespace HullBreach.Editor
     /// </summary>
     internal static class ShipInteriorKit
     {
-        private const string KitRoot = "Assets/Art/Generated/ShipKit";
+        internal const string KitRoot = "Assets/Art/Generated/ShipKit";
         private const string MaterialDir = KitRoot + "/Materials";
         private const string MeshDir = KitRoot + "/Meshes";
 
@@ -128,7 +128,7 @@ namespace HullBreach.Editor
             }
         }
 
-        private static Material SaveMaterial(string name, Material material)
+        internal static Material SaveMaterial(string name, Material material)
         {
             string path = $"{MaterialDir}/{name}.mat";
             Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -908,16 +908,32 @@ namespace HullBreach.Editor
             }
 
             const float distance = 45f;
+            Transform spaceRoot = ShipWear.VariantRoot(parent, "View_Space", HullBreach.Gameplay.ShipVariantRoot.Variant.Space);
+            Transform planetRoot = ShipWear.VariantRoot(parent, "View_Planet", HullBreach.Gameplay.ShipVariantRoot.Variant.Crashed);
+            Backdrop(spaceRoot, "SpaceBackdrop", _space, new Vector3(side * (w + distance), 1.8f, z), side, new Vector2(150f, 75f));
+            // The planet's near ridgeline sits about a third of the way up its image: drop
+            // it to eye height so the window frames the ground, not just sky.
+            Backdrop(planetRoot, "PlanetBackdrop", ShipWear.Planet(), new Vector3(side * (w + distance), 9.1f, z), side, new Vector2(100f, 50f));
+
+            // Dusk light falling in through the glass.
+            Light glow = AreaLight(planetRoot, new Vector3(side * (w - 0.3f), (BandTop + WindowTop) / 2f, z), new Vector2(3.6f, 1.2f), 1400f,
+                new Color(1f, 0.82f, 0.62f), shadows: false);
+            glow.transform.rotation = Quaternion.LookRotation(new Vector3(-side, -0.3f, 0f));
+            glow.name = "WindowDaylight";
+        }
+
+        private static void Backdrop(Transform parent, string name, Material mat, Vector3 pos, int side, Vector2 size)
+        {
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "SpaceBackdrop";
+            quad.name = name;
             Object.DestroyImmediate(quad.GetComponent<Collider>());
             quad.transform.SetParent(parent, false);
-            quad.transform.position = new Vector3(side * (w + distance), 1.8f, z);
+            quad.transform.position = pos;
             // Quad faces -Z; turn it to face back toward the room.
             quad.transform.rotation = Quaternion.Euler(0f, side > 0 ? 90f : -90f, 0f);
-            quad.transform.localScale = new Vector3(150f, 75f, 1f);
+            quad.transform.localScale = new Vector3(size.x, size.y, 1f);
             var r = quad.GetComponent<MeshRenderer>();
-            r.sharedMaterial = _space;
+            r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
         }
@@ -1167,7 +1183,7 @@ namespace HullBreach.Editor
 
         // ------------------------------------------------------------ lights, probes, decals
 
-        private static Light AreaLight(Transform parent, Vector3 worldPos, Vector2 size, float lumens, Color color, bool shadows)
+        internal static Light AreaLight(Transform parent, Vector3 worldPos, Vector2 size, float lumens, Color color, bool shadows)
         {
             var go = new GameObject("CeilingLight");
             go.transform.SetParent(parent, false);

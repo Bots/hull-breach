@@ -833,11 +833,106 @@ def damage():
     print("wrote damage decals")
 
 
+# ---------------------------------------------------------------- crashed-planet variant
+# Moss and mud decals cut from the Poly Haven scans, a planet backdrop for the viewports,
+# and a ripple normal for standing water.
+
+PH_TEX = os.path.join(os.path.dirname(__file__), "..", "unity", "HullBreach", "Assets", "Art", "ThirdParty", "PolyHaven", "Textures")
+
+
+def _scan_rgb(name, n):
+    im = Image.open(os.path.join(PH_TEX, name, f"{name}_diff_1k.jpg")).convert("RGB").resize((n, n), Image.LANCZOS)
+    return np.asarray(im).astype(float)
+
+
+def moss_decal(seed, scan, n=512, stretch=(1.0, 1.0), wall=False):
+    """Moss colonising a surface: the scan's green, masked by a ragged growth front."""
+    global rng
+    rng = np.random.default_rng(seed)
+    rgb = _scan_rgb(scan, n)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    green = np.clip((g - np.maximum(r, b) * 0.9) / 40.0 + 0.35, 0, 1)
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    if wall:
+        # climbs from the bottom edge and thins out going up
+        up = (y + 1) / 2  # 0 top, 1 bottom
+        front = up + (fbm((n, n), 50, 5) - 0.5) * 0.9
+        side = np.abs(x) + (fbm((n, n), 40, 4) - 0.5) * 0.5
+        body = _smooth(0.35, 0.75, front) * (1 - _smooth(0.55, 0.95, side))
+    else:
+        rad = np.sqrt((x / stretch[1]) ** 2 + (y / stretch[0]) ** 2) + (fbm((n, n), 55, 5) - 0.5) * 0.8
+        body = 1 - _smooth(0.3, 0.8, rad)
+    clumps = _smooth(0.35, 0.6, fbm((n, n), 14, 4))
+    alpha = np.clip(body * (0.6 + 0.6 * clumps) * (0.65 + 0.5 * green) * 1.2, 0, 1) * _edge_fade(n, n, 0.06, 0.06)
+    col = rgb * np.array([0.8, 1.04, 0.68])  # damp living green, not grey lichen and not neon
+    return Image.fromarray(np.dstack([col, np.clip(alpha, 0, 1) * 255]).clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def mud_decal(seed, n=512):
+    global rng
+    rng = np.random.default_rng(seed)
+    rgb = _scan_rgb("mud_forest", n) * 0.8
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    rad = np.sqrt(x * x + (y * 1.3) ** 2) + (fbm((n, n), 45, 5) - 0.5) * 0.9
+    alpha = (1 - _smooth(0.3, 0.85, rad)) * (0.6 + 0.4 * fbm((n, n), 12, 3))
+    return Image.fromarray(np.dstack([rgb, np.clip(alpha, 0, 1) * 245 * _edge_fade(n, n, 0.06, 0.06)]).clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def planet_backdrop():
+    """The view out of a viewport after the crash: hazy alien dusk over broken ground,
+    horizon tilted because the ship came down at an angle."""
+    global rng
+    rng = np.random.default_rng(1100)
+    W, H = 2048, 1024
+    y, x = np.mgrid[0:1:H * 1j, 0:1:W * 1j]
+    tilt = (x - 0.5) * 0.11  # ~6 degrees
+    yy = y - tilt
+    sky_top, sky_low = np.array([22, 38, 44.0]), np.array([196, 150, 98.0])
+    t = np.clip(yy / 0.55, 0, 1) ** 1.6
+    img = sky_top * (1 - t[..., None]) + sky_low * t[..., None]
+    # banded haze and a big pale moon
+    img += (fbm((H, W), 40, 4, stretch=(0.4, 4.0)) - 0.5)[..., None] * 22
+    mx, my = 0.72, 0.2
+    d = np.sqrt(((x - mx) * 2) ** 2 + (y - my) ** 2)
+    img = img * (1 - _smooth(0.055, 0.05, d)[..., None]) + np.array([228, 222, 200.0]) * _smooth(0.055, 0.05, d)[..., None]
+    img += np.array([90, 70, 40.0]) * np.exp(-(d / 0.16) ** 2)[..., None] * 0.5
+    # three ridgelines, fading into the haze with distance
+    for i, (base, amp, col, fade) in enumerate([(0.5, 0.05, (110, 92, 72), 0.55), (0.58, 0.08, (62, 58, 48), 0.3), (0.7, 0.1, (24, 28, 22), 0.0)]):
+        ridge = base + (noise((1, W), 90 - i * 25)[0] - 0.5) * amp * 2 + (noise((1, W), 12)[0] - 0.5) * amp * 0.4
+        mask = _smooth(-0.004, 0.004, yy - ridge[None, :])
+        layer = np.array(col, float) * (1 - fade) + sky_low * fade
+        tex = (0.85 + 0.3 * fbm((H, W), 18 - i * 4, 4))[..., None]
+        img = img * (1 - mask[..., None]) + layer * tex * mask[..., None]
+    # dark spiky growth along the nearest ground
+    growth = _smooth(0.78, 0.82, yy + (noise((1, W), 2.5)[0][None, :] - 0.3) * 0.12)
+    img = img * (1 - growth[..., None] * 0.7)
+    Image.fromarray(img.clip(0, 255).astype(np.uint8), "RGB").save(os.path.join(OUT, "Planet_Backdrop.png"), optimize=True)
+
+
+def water_normal():
+    """Tileable ripple normal for standing water (512, ~1m tile)."""
+    global rng
+    rng = np.random.default_rng(1110)
+    h = fbm((512, 512), 18, 4) * 0.7 + fbm((512, 512), 5, 3) * 0.3
+    Image.fromarray(normal_from_height(h * 8, 4.0), "RGB").save(os.path.join(OUT, "Water_Normal.png"), optimize=True)
+
+
+def crash():
+    for i, scan in enumerate(["mossy_rock", "lichen_rock", "rock_pitted_mossy"]):
+        moss_decal(1200 + i, scan, wall=True).save(os.path.join(OUT, f"decal_moss_wall_{i}.png"), optimize=True)
+        moss_decal(1210 + i, scan, stretch=(1.0, 1.4)).save(os.path.join(OUT, f"decal_moss_floor_{i}.png"), optimize=True)
+    for i in range(2):
+        mud_decal(1220 + i).save(os.path.join(OUT, f"decal_mud_{i}.png"), optimize=True)
+    planet_backdrop()
+    water_normal()
+    print("wrote crash-variant textures")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime", "damage"]
+    only = sys.argv[1:] or ["hull", "deck", "struct", "grate", "light", "space", "screens", "decals", "grime", "damage", "crash"]
     jobs = {"hull": hull_panel, "deck": deck_plate, "struct": structural, "grate": grate, "light": light_panel,
-            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime, "damage": damage}
+            "space": space_backdrop, "screens": screens, "decals": decals, "grime": grime, "damage": damage, "crash": crash}
     for j in only:
         jobs[j]()
 

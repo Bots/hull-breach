@@ -35,6 +35,28 @@ namespace HullBreach.Core
             go.AddComponent<PerfFlythrough>();
         }
 
+        /// <summary>Linear HDR render target to an sRGB PNG (the camera output is already tonemapped).</summary>
+        private static void SaveTarget(RenderTexture rt, string path)
+        {
+            RenderTexture prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var hdr = new Texture2D(rt.width, rt.height, TextureFormat.RGBAFloat, false, true);
+            hdr.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = prev;
+            Color[] px = hdr.GetPixels();
+            for (int i = 0; i < px.Length; i++)
+            {
+                Color c = px[i].gamma;
+                px[i] = new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
+            }
+
+            var ldr = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            ldr.SetPixels(px);
+            System.IO.File.WriteAllBytes(path, ldr.EncodeToPNG());
+            Destroy(hdr);
+            Destroy(ldr);
+        }
+
         private void Start()
         {
             QualitySettings.vSyncCount = 0;
@@ -52,6 +74,14 @@ namespace HullBreach.Core
 
             // -hbres WxH renders into a fixed-size target, so a tiling WM can't change the resolution measured.
             string[] args = System.Environment.GetCommandLineArgs();
+
+            // Offline there's no ShipCondition to roll the variant: -hbcrash measures the crashed ship.
+            if (System.Array.IndexOf(args, "-hbcrash") >= 0)
+            {
+                HullBreach.Gameplay.ShipVariantRoot.ApplyAll(true);
+                Debug.Log("[PERF] variant: crashed");
+            }
+
             int i = System.Array.IndexOf(args, "-hbres");
             if (i >= 0 && i + 1 < args.Length)
             {
@@ -82,7 +112,16 @@ namespace HullBreach.Core
             int si = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-hbshot");
             if (si >= 0 && _shot < ShotZ.Length && z >= ShotZ[_shot])
             {
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.Environment.GetCommandLineArgs()[si + 1], $"run_{_shot}.png"));
+                string path = System.IO.Path.Combine(System.Environment.GetCommandLineArgs()[si + 1], $"run_{_shot}.png");
+                if (_cam.targetTexture == null)
+                {
+                    ScreenCapture.CaptureScreenshot(path);
+                }
+                else
+                {
+                    SaveTarget(_cam.targetTexture, path); // -hbres renders offscreen: the screen itself is black
+                }
+
                 _shot++;
             }
 

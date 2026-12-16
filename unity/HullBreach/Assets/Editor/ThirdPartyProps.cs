@@ -124,8 +124,42 @@ namespace HullBreach.Editor
                 SetImporter(maskPath, TextureImporterType.Default, false, linear: true);
             }
 
+            // Foliage ships its cutout as a separate alpha map: fold it into the base colour's alpha.
+            string alphaPath = FindTex(set, "alpha");
+            bool cutout = false;
+            if (alphaPath != null && diff != null)
+            {
+                string merged = $"{set}_diffalpha_1k.png";
+                if (!File.Exists(merged))
+                {
+                    SetImporter(diff, TextureImporterType.Default, true);
+                    SetImporter(alphaPath, TextureImporterType.Default, true, linear: true);
+                    var d = AssetDatabase.LoadAssetAtPath<Texture2D>(diff);
+                    var a = AssetDatabase.LoadAssetAtPath<Texture2D>(alphaPath);
+                    Color[] dp = d.GetPixels(), ap = a.width == d.width ? a.GetPixels() : null;
+                    for (int i = 0; i < dp.Length && ap != null; i++)
+                    {
+                        dp[i].a = ap[i].r;
+                    }
+
+                    var t = new Texture2D(d.width, d.height, TextureFormat.RGBA32, false);
+                    t.SetPixels(dp);
+                    File.WriteAllBytes(merged, t.EncodeToPNG());
+                    AssetDatabase.ImportAsset(merged);
+                }
+
+                diff = merged;
+                cutout = true;
+            }
+
             var mat = new Material(Shader.Find("HDRP/Lit"));
             mat.SetTexture("_BaseColorMap", diff == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(diff));
+            if (cutout)
+            {
+                mat.SetFloat("_AlphaCutoffEnable", 1f);
+                mat.SetFloat("_AlphaCutoff", 0.4f);
+                mat.SetFloat("_DoubleSidedEnable", 1f); // fronds and leaves are single planes
+            }
             mat.SetTexture("_NormalMap", nor == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(nor));
             if (File.Exists(maskPath))
             {
