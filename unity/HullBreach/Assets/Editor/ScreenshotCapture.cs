@@ -120,6 +120,23 @@ namespace HullBreach.Editor
                     }
                 }
 
+                if (System.Environment.GetEnvironmentVariable("HB_LIVED") == "1")
+                {
+                    // close-ups of the crew's leftovers, one per belongings item that sits on the deck
+                    int n = 0;
+                    foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    {
+                        if (t.parent == null || t.parent.name != "Belongings" || n >= 12) continue;
+                        Renderer first = t.GetComponentInChildren<Renderer>();
+                        if (first == null) continue;
+                        Bounds b = first.bounds;
+                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) b.Encapsulate(rr.bounds);
+                        // stand back toward the room centre and look down at it
+                        Vector3 toward = new Vector3(-b.center.x, 0f, Mathf.Round(b.center.z / 40f) * 40f - b.center.z).normalized;
+                        views.Add(($"lived_{n++}_{t.name}", b.center + toward * 2.2f + Vector3.up * 1.4f, b.center));
+                    }
+                }
+
                 if (System.Environment.GetEnvironmentVariable("HB_PIPES") == "1")
                 {
                     // close-ups of the pipework: the valve drops and a stretch of corridor conduit

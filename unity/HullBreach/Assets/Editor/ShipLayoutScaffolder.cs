@@ -849,6 +849,8 @@ namespace HullBreach.Editor
             {
                 ShipWear.PipeRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5),
                     theme.Dressing == SectionDressing.Spawn ? 1 : theme.Dressing == SectionDressing.Extraction ? -1 : 0);
+                ShipWear.LivedRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5), northDoor, southDoor,
+                    theme.Dressing == SectionDressing.Extraction ? 4f : 2.5f);
                 ShipWear.TracesRoom(section.transform, centerZ, (char)('A' + (int)theme.Dressing % 5), northDoor, southDoor);
             }
             if (_kit)

@@ -20,6 +20,11 @@ Organic set for the crashed-planet variant, downloaded 2026-12-16:
 - Models (1K FBX): moss_01, fern_02, rock_moss_set_01, single_root, boulder_01,
   root_cluster_01, root_cluster_02, pine_roots
 
+Crew belongings, downloaded 2026-12-16:
+- Models (1K FBX): metal_stool_01, rubber_boots, modified_thermos, clipboard, binder_notebook,
+  metal_toolbox, russian_food_cans_01, trashbag, signal_flashlight, wall_clock,
+  metal_trash_can, small_oil_can_01
+
 ## ambientCG (https://ambientcg.com), CC0
 `AmbientCG/MetalWalkway013/`: MetalWalkway013 (2K JPG)
 
