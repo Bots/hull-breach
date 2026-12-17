@@ -21,6 +21,9 @@ GameObject:
   - component: {fileID: 3970212835391802059}
   - component: {fileID: 5177820587782600214}
   - component: {fileID: 3058138996996608314}
+  - component: {fileID: 1721506691474076355}
+  - component: {fileID: 1785010444230528499}
+  - component: {fileID: 2252759063244702319}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -148,6 +151,9 @@ MonoBehaviour:
   - {fileID: 2766989416965377826}
   - {fileID: 3970212835391802059}
   - {fileID: 5177820587782600214}
+  - {fileID: 1721506691474076355}
+  - {fileID: 1785010444230528499}
+  - {fileID: 2252759063244702319}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &4865641444644479195
 MonoBehaviour:
@@ -211,6 +217,11 @@ MonoBehaviour:
   _lookSensitivity: 0.1
   _minPitch: -80
   _maxPitch: 80
+  _IsCrouching:
+    RawValue: 0
+  _IsSprinting:
+    RawValue: 0
+  _AimPitch: 0
 --- !u!114 &4618758959961695533
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -241,6 +252,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _Slots: 
+  _Counts: 
+  _Selected: 0
+  _PistolReserve: 0
+  _RifleReserve: 0
 --- !u!114 &2766989416965377826
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -307,6 +322,54 @@ MonoBehaviour:
   _crouchVolume: 0.15
   _sprintVolume: 0.9
   _teleportThreshold: 2
+--- !u!114 &1721506691474076355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1143581898512384460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5053923d2f864e75b8f5ad1ba558d075, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _Reloading:
+    RawValue: 0
+  _ShotCount: 0
+  _SwingCount: 0
+  _ThrowCount: 0
+  _EquipCount: 0
+  _LightOn:
+    RawValue: 0
+  _Burning:
+    RawValue: 0
+  _Aiming:
+    RawValue: 0
+--- !u!114 &1785010444230528499
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1143581898512384460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b727e4c9c9eed3b60a5e1f967554b1c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &2252759063244702319
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1143581898512384460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5c4a9c6cd2dcc3a08fb7c6ce16bada5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &6170365474635718433
 GameObject:
   m_ObjectHideFlags: 0
@@ -372,7 +435,7 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.05
+  near clip plane: 0.02
   far clip plane: 1000
   field of view: 60
   orthographic: 0

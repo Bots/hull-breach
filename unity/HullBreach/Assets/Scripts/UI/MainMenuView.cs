@@ -16,7 +16,7 @@ namespace HullBreach.UI
     /// </summary>
     public class MainMenuView : MonoBehaviour
     {
-        public enum State { Main, Join, Connecting, Room }
+        public enum State { Main, Join, Connecting, Room, Settings }
 
         public static MainMenuView Instance { get; private set; }
 
@@ -29,6 +29,7 @@ namespace HullBreach.UI
         private UIDocument _doc;
         private UiBackdrop _backdrop;
         private VisualElement _column, _main, _join, _connecting, _room, _card;
+        private SettingsPanel _settings;
         private TextField _codeField;
         private Label _joinError, _connectingText, _statusText, _roomCode, _roomHint, _copyHint;
         private Button _readyBtn, _startBtn;
@@ -94,7 +95,11 @@ namespace HullBreach.UI
             column.Add(_main);
             _main.Add(Item("01", "CREATE CREW", "Host a salvage run. Up to four of you.", CreateRoom));
             _main.Add(Item("02", "JOIN CREW", "Got a five letter crew code? Punch it in.", () => Show(State.Join)));
-            _main.Add(Item("03", "QUIT", "Leave the hull to rot.", Quit, small: true));
+            _main.Add(Item("03", "SETTINGS", null, () => Show(State.Settings), small: true));
+            _main.Add(Item("04", "QUIT", "Leave the hull to rot.", Quit, small: true));
+
+            _settings = new SettingsPanel(() => Show(State.Main));
+            column.Add(_settings.Root);
 
             // join
             _join = UiAssets.Box();
@@ -224,7 +229,7 @@ namespace HullBreach.UI
             _card.Add(row);
         }
 
-        private static VisualElement Item(string index, string title, string sub, System.Action onClick, bool small = false)
+        internal static VisualElement Item(string index, string title, string sub, System.Action onClick, bool small = false)
         {
             var item = new Button(onClick) { focusable = true };
             item.RemoveFromClassList(Button.ussClassName); // no default theme look underneath
@@ -239,7 +244,7 @@ namespace HullBreach.UI
             item.Add(UiAssets.Text(index, "menu-index"));
             var texts = UiAssets.Box("menu-texts");
             texts.Add(UiAssets.Text(title, "menu-title"));
-            if (!small)
+            if (!small && sub != null)
             {
                 texts.Add(UiAssets.Text(sub, "menu-sub"));
             }
@@ -248,7 +253,7 @@ namespace HullBreach.UI
             return item;
         }
 
-        private static Button Btn(string text, System.Action onClick, string extra = null)
+        internal static Button Btn(string text, System.Action onClick, string extra = null)
         {
             var b = new Button(onClick) { text = text };
             b.RemoveFromClassList(Button.ussClassName);
@@ -270,8 +275,10 @@ namespace HullBreach.UI
             Set(_join, s == State.Join);
             Set(_connecting, s == State.Connecting);
             Set(_room, s == State.Room);
-            Set(_card, s != State.Connecting);
+            Set(_settings.Root, s == State.Settings);
+            Set(_card, s != State.Connecting && s != State.Settings);
             _column.EnableInClassList("compact", s == State.Room);
+            _column.EnableInClassList("wide", s == State.Settings);
             if (s == State.Join)
             {
                 _joinError.text = _lastError ?? "";
@@ -285,7 +292,7 @@ namespace HullBreach.UI
                 _lastError = null;
             }
 
-            Reveal(s switch { State.Main => _main, State.Join => _join, State.Room => _room, _ => _connecting });
+            Reveal(s switch { State.Main => _main, State.Join => _join, State.Room => _room, State.Settings => _settings.Root, _ => _connecting });
         }
 
         private static void Set(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;

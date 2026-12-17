@@ -44,11 +44,19 @@ namespace HullBreach.Player
         /// <summary>Fall speed. Networked so resimulated ticks fall identically.</summary>
         [Networked] private float VerticalVelocity { get; set; }
 
-        /// <summary>True while crouched -- Phase 4/5 (noise/visibility checks) will want to read this.</summary>
-        public bool IsCrouching { get; private set; }
+        /// <summary>True while crouched. Networked so other players' bodies crouch too; Phase 4/5 noise checks read it.</summary>
+        [Networked] public NetworkBool IsCrouching { get; private set; }
 
         /// <summary>True while sprinting -- Phase 5's AI noise detection will want to read this.</summary>
-        public bool IsSprinting { get; private set; }
+        [Networked] public NetworkBool IsSprinting { get; private set; }
+
+        /// <summary>Where this player is looking, up/down, in degrees (positive is down). Networked for remote bodies.</summary>
+        [Networked] public float AimPitch { get; private set; }
+
+        public Transform CameraPivot => _cameraPivot;
+
+        /// <summary>Degrees of turn per unit of look input.</summary>
+        public float LookSensitivity => _lookSensitivity;
 
         /// <summary>
         /// The locally-owned player's PlayerController, or null before
@@ -78,8 +86,20 @@ namespace HullBreach.Player
             if (HasInputAuthority)
             {
                 Local = this;
+                LocalInput.Ensure();
                 LockCursor();
+
+                LogFooting();
             }
+        }
+
+        /// <summary>One line on where we spawned and whether there's deck under us, for multiplayer bug reports.</summary>
+        private void LogFooting()
+        {
+            var boot = FindAnyObjectByType<HullBreach.Gameplay.DiveSceneBootstrap>();
+            bool deck = gameObject.scene.GetPhysicsScene().Raycast(transform.position + Vector3.up, Vector3.down, out RaycastHit hit, 5f);
+            Debug.Log($"[PlayerController] local player at {transform.position} in scene '{gameObject.scene.name}', runner scene '{Runner.SimulationUnityScene.name}', " +
+                      $"ship scene '{(boot != null ? boot.gameObject.scene.name : "none")}', deck below: {(deck ? hit.collider.name : "NONE")}");
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -91,13 +111,13 @@ namespace HullBreach.Player
             }
         }
 
-        private static void LockCursor()
+        public static void LockCursor()
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
-        private static void UnlockCursor()
+        public static void UnlockCursor()
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -109,6 +129,8 @@ namespace HullBreach.Player
             {
                 return;
             }
+
+            AimPitch = input.AimPitch;
 
             // Yaw (left/right look) rotates the whole networked body --
             // everyone needs to see which way you're facing.
@@ -145,21 +167,28 @@ namespace HullBreach.Player
             // intentionally NOT networked, read directly off the mouse
             // every regular Unity frame (not gated on the fixed
             // simulation tick) for smooth, non-stepped mouse feel.
-            if (!HasInputAuthority || _cameraPivot == null || Mouse.current == null)
+            if (!HasInputAuthority || _cameraPivot == null)
             {
                 return;
             }
 
-            // Escape frees the cursor (alt-tab, click the Editor's own
-            // UI, etc.) without leaving Play Mode; clicking back into
-            // the Game view re-locks it. Standard first-person pattern
-            // -- without this, Cursor.lockState.Locked would trap the
-            // cursor with no way back out short of stopping Play Mode.
-            if (Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame)
+            if (LocalInput.Scripted)
             {
-                UnlockCursor();
+                LocalInput.ScriptPitch = Mathf.Clamp(LocalInput.ScriptPitch + FirstPersonView.TakeRecoil(), _minPitch, _maxPitch);
+                _pitch = LocalInput.ScriptPitch;
+                _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+                LocalInput.AimPitch = _pitch;
+                return;
             }
-            else if (Cursor.lockState != CursorLockMode.Locked && Mouse.current.leftButton.wasPressedThisFrame)
+
+            if (Mouse.current == null)
+            {
+                return;
+            }
+
+            // Escape opens the pause menu (HullBreach.UI.PauseMenu), which frees the cursor. If the
+            // cursor got freed some other way (alt-tab), clicking back into the game re-locks it.
+            if (Cursor.lockState != CursorLockMode.Locked && !HullBreach.UI.PauseMenu.IsOpen && Mouse.current.leftButton.wasPressedThisFrame)
             {
                 LockCursor();
             }
@@ -169,9 +198,11 @@ namespace HullBreach.Player
                 return; // don't read look input while the cursor is free -- same convention as Escape pausing look.
             }
 
-            Vector2 delta = Mouse.current.delta.ReadValue();
-            _pitch = Mathf.Clamp(_pitch - delta.y * _lookSensitivity, _minPitch, _maxPitch);
+            Vector2 delta = Mouse.current.delta.ReadValue() * HullBreach.UI.GameSettings.MouseSensitivity;
+            float invert = HullBreach.UI.GameSettings.InvertY ? -1f : 1f;
+            _pitch = Mathf.Clamp(_pitch - delta.y * _lookSensitivity * invert + FirstPersonView.TakeRecoil(), _minPitch, _maxPitch);
             _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            LocalInput.AimPitch = _pitch;
         }
     }
 }

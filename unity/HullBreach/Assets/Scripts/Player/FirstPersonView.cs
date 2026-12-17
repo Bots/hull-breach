@@ -1,0 +1,341 @@
+using Fusion;
+using HullBreach.UI;
+using UnityEngine;
+
+namespace HullBreach.Player
+{
+    /// <summary>
+    /// What you see of yourself: the same crew suit as your body, cut down to sleeves and gloves
+    /// and fixed to the camera, holding the selected item. Adds weapon sway, walk bob, recoil, the
+    /// swing, reload and equip motions, aim-down-sights, camera shake, and your own shot effects.
+    /// Only active on the local player.
+    /// </summary>
+    [DefaultExecutionOrder(-20)] // grips placed before CrewBody's IK
+    public class FirstPersonView : NetworkBehaviour
+    {
+        private static FirstPersonView _local;
+        private static float _recoilPending;
+        private static float _shake;
+
+        private PlayerController _controller;
+        private Inventory _inv;
+        private PlayerWeapons _weapons;
+        private Camera _cam;
+        private Transform _pivot;
+        private CrewBody _arms;
+        private HeldItem _held;
+        private ItemId _heldId;
+        private int _shots, _swings, _throws, _equips;
+        private float _swingT = 1f, _throwT = 1f, _equipT = 1f, _kick, _ads, _bobPhase, _speed;
+        private Vector2 _sway;
+        private Vector3 _lastPos;
+        private bool _wasReloading;
+        private float _baseFov;
+        private Hud _hud;
+
+        /// <summary>Pitch to add this frame from weapon kick (negative is up). PlayerController takes it.</summary>
+        public static float TakeRecoil()
+        {
+            if (Mathf.Abs(_recoilPending) < 0.001f)
+            {
+                return 0f;
+            }
+
+            float take = _recoilPending * (1f - Mathf.Exp(-Time.deltaTime * 30f));
+            _recoilPending -= take;
+            return take;
+        }
+
+        /// <summary>Shake the local camera from something that happened at a point (explosions).</summary>
+        public static void Shake(Vector3 at, float strength)
+        {
+            if (_local == null || _local._cam == null)
+            {
+                return;
+            }
+
+            float d = Vector3.Distance(at, _local._cam.transform.position);
+            _shake = Mathf.Max(_shake, strength * Mathf.Clamp01(1f - d / 20f));
+        }
+
+        private void Awake()
+        {
+            _controller = GetComponent<PlayerController>();
+            _inv = GetComponent<Inventory>();
+            _weapons = GetComponent<PlayerWeapons>();
+        }
+
+        public override void Spawned()
+        {
+            if (!HasInputAuthority)
+            {
+                enabled = false;
+                return;
+            }
+
+            _local = this;
+            PauseMenu.Ensure();
+            _hud = Hud.Create(gameObject);
+            _pivot = _controller != null ? _controller.CameraPivot : null;
+            _cam = _pivot != null ? _pivot.GetComponentInChildren<Camera>(true) : Camera.main;
+            if (_cam == null)
+            {
+                enabled = false;
+                return;
+            }
+
+            _cam.nearClipPlane = 0.02f; // the viewmodel sits a few centimetres in front of the eye
+            _baseFov = GameSettings.FieldOfView;
+
+            int suit = Mathf.Abs(Object.InputAuthority.PlayerId - 1) % 4;
+            var prefab = Resources.Load<GameObject>($"Crew/Crew_{suit}");
+            if (prefab != null)
+            {
+                GameObject go = Instantiate(prefab, _cam.transform);
+                go.name = "Arms";
+                _arms = go.GetComponent<CrewBody>();
+                _arms.SetMode(CrewBody.Mode.Arms);
+                go.GetComponent<Animator>().cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+                // put the eye just in front of the head, so shoulders sit a little below and behind the camera
+                go.transform.localRotation = Quaternion.identity;
+                go.transform.localPosition = Vector3.zero;
+                Vector3 head = _arms.Head != null ? _cam.transform.InverseTransformPoint(_arms.Head.position) : new Vector3(0f, 1.65f, 0f);
+                go.transform.localPosition = -head + new Vector3(0f, -0.13f, -0.12f);
+            }
+
+            _lastPos = transform.position;
+            _shots = _weapons != null ? _weapons.ShotCount : 0;
+            _swings = _weapons != null ? _weapons.SwingCount : 0;
+            _throws = _weapons != null ? _weapons.ThrowCount : 0;
+            _equips = _weapons != null ? _weapons.EquipCount : 0;
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_local == this)
+            {
+                _local = null;
+            }
+
+            if (_hud != null)
+            {
+                Destroy(_hud.gameObject);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_cam == null || Object == null || !Object.IsValid)
+            {
+                return;
+            }
+
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            ItemId id = _inv.Held;
+            if (id != _heldId || (_held == null && id != ItemId.None))
+            {
+                _heldId = id;
+                if (_held != null)
+                {
+                    Destroy(_held.gameObject);
+                }
+
+                _held = HeldItem.Create(id, _cam.transform, HeldItem.View.FirstPerson);
+                if (_arms != null)
+                {
+                    _arms.RightGrip = _held != null ? _held.transform : null;
+                    _arms.LeftGrip = _held != null && _held.Def.TwoHanded ? _held.GripL : null;
+                    _arms.HandWeight = 1f;
+                }
+
+                _equipT = 0f;
+            }
+
+            if (_arms != null)
+            {
+                _arms.gameObject.SetActive(_held != null);
+            }
+
+            Track(dt);
+            Events();
+            Pose(dt);
+            CameraFx(dt);
+        }
+
+        private void Track(float dt)
+        {
+            Vector3 v = (transform.position - _lastPos) / dt;
+            _lastPos = transform.position;
+            v.y = 0f;
+            _speed = Mathf.Lerp(_speed, v.magnitude > 20f ? 0f : v.magnitude, 1f - Mathf.Exp(-dt * 10f));
+            _bobPhase += dt * Mathf.Lerp(0f, 11f, Mathf.Clamp01(_speed / 3.5f)) * (_speed > 4.5f ? 1.25f : 1f);
+
+            // the item lags a little behind where you're looking
+            Vector2 look = UnityEngine.InputSystem.Mouse.current != null && LocalInput.GameplayActive
+                ? UnityEngine.InputSystem.Mouse.current.delta.ReadValue() * GameSettings.MouseSensitivity
+                : Vector2.zero;
+            _sway = Vector2.Lerp(_sway, Vector2.ClampMagnitude(look * 0.04f, 3f), 1f - Mathf.Exp(-dt * 8f));
+
+            bool aiming = _weapons != null && _weapons.Aiming;
+            _ads = Mathf.MoveTowards(_ads, aiming ? 1f : 0f, dt * 6f);
+        }
+
+        private void Events()
+        {
+            if (_weapons == null)
+            {
+                return;
+            }
+
+            if (_weapons.ShotCount != _shots)
+            {
+                _shots = _weapons.ShotCount;
+                if (_held != null)
+                {
+                    _held.Flash();
+                    ItemEffects.Sound(_held.Def.FireSound, _cam.transform.position, 1f, 90f);
+                    _kick = 1f;
+                    _recoilPending -= _held.Def.Recoil * (_ads > 0.5f ? 0.6f : 1f);
+                }
+            }
+
+            if (_weapons.SwingCount != _swings)
+            {
+                _swings = _weapons.SwingCount;
+                _swingT = 0f;
+                ItemEffects.Sound("swing", _cam.transform.position, 0.8f, 10f);
+            }
+
+            if (_weapons.ThrowCount != _throws)
+            {
+                _throws = _weapons.ThrowCount;
+                _throwT = 0f;
+                ItemEffects.Sound("pin_pull", _cam.transform.position, 0.8f, 8f);
+            }
+
+            if (_weapons.EquipCount != _equips)
+            {
+                _equips = _weapons.EquipCount;
+                _equipT = 0f;
+            }
+
+            if (_weapons.Reloading && !_wasReloading && _held != null)
+            {
+                ItemEffects.Sound(_held.Def.ReloadSound, _cam.transform.position, 0.9f, 10f);
+            }
+
+            _wasReloading = _weapons.Reloading;
+            if (_held != null)
+            {
+                _held.SetLight(_weapons.LightOn);
+                _held.SetFlame(_weapons.Burning);
+            }
+        }
+
+        private void Pose(float dt)
+        {
+            if (_held == null)
+            {
+                return;
+            }
+
+            ItemDef d = _held.Def;
+            Vector3 pos = d.ViewPos;
+            Quaternion rot = Quaternion.Euler(d.ViewEuler);
+
+            // aim down sights: bring it to the middle and level
+            if (d.Kind == ItemKind.Gun && _ads > 0f)
+            {
+                float e = Mathf.SmoothStep(0f, 1f, _ads);
+                pos = Vector3.Lerp(pos, d.AdsPos, e);
+                rot = Quaternion.Slerp(rot, Quaternion.identity, e);
+            }
+
+            float still = 1f - _ads * 0.85f;
+
+            // walk bob: a figure eight
+            if (GameSettings.HeadBob)
+            {
+                float amp = Mathf.Clamp01(_speed / 3.5f) * still;
+                pos += new Vector3(Mathf.Sin(_bobPhase) * 0.012f, -Mathf.Abs(Mathf.Cos(_bobPhase)) * 0.014f, 0f) * amp;
+            }
+
+            // idle breathing
+            pos.y += Mathf.Sin(Time.time * 1.6f) * 0.0025f * still;
+
+            // sway
+            pos += new Vector3(-_sway.x, -_sway.y, 0f) * 0.004f * still;
+            rot = Quaternion.Euler(_sway.y * 0.6f * still, -_sway.x * 0.6f * still, -_sway.x * 1.2f * still) * rot;
+
+            // recoil: back and up, snapping home
+            _kick = Mathf.MoveTowards(_kick, 0f, dt * 7f);
+            float k = _kick * _kick;
+            pos += new Vector3(0f, 0.01f, -0.06f) * k * (d.Recoil / 3f);
+            rot = Quaternion.Euler(-d.Recoil * 2.2f * k, 0f, 0f) * rot;
+
+            // melee swing: wind up to the right shoulder, chop down and across
+            _swingT += dt / Mathf.Max(0.35f, d.Interval * 0.75f);
+            if (_swingT < 1f)
+            {
+                float t = _swingT;
+                float wind = Mathf.Sin(Mathf.Clamp01(t / 0.3f) * Mathf.PI * 0.5f);
+                float strike = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.3f) / 0.2f));
+                float back = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.6f) / 0.4f));
+                float w = wind * (1f - back);
+                pos += Vector3.Lerp(new Vector3(0.06f, 0.12f, -0.08f), new Vector3(-0.2f, -0.12f, 0.12f), strike) * w;
+                rot = Quaternion.Euler(Mathf.Lerp(-55f, 60f, strike) * w, Mathf.Lerp(10f, -35f, strike) * w, Mathf.Lerp(15f, -30f, strike) * w) * rot;
+            }
+
+            // throw: arm back then forward
+            _throwT += dt / 0.5f;
+            if (_throwT < 1f)
+            {
+                float t = _throwT;
+                float back = Mathf.Sin(Mathf.Clamp01(t / 0.45f) * Mathf.PI * 0.5f);
+                float fwd = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.45f) / 0.3f));
+                pos += Vector3.Lerp(new Vector3(0.08f, 0.15f, -0.2f), new Vector3(0f, -0.3f, 0.2f), fwd) * back;
+            }
+
+            // reload: tip it down and in
+            float r = _weapons != null && _weapons.Reloading ? Mathf.Sin(_weapons.ReloadProgress * Mathf.PI) : 0f;
+            pos += new Vector3(-0.05f, -0.07f, -0.04f) * r;
+            rot = Quaternion.Euler(r * 30f, r * -15f, r * -35f) * rot;
+
+            // equip: come up from below
+            _equipT += dt / 0.35f;
+            float down = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_equipT));
+            pos += new Vector3(0f, -0.3f, -0.05f) * down;
+            rot = Quaternion.Euler(down * 40f, 0f, 0f) * rot;
+
+            _held.transform.localPosition = pos;
+            _held.transform.localRotation = rot;
+            if (_arms != null)
+            {
+                _arms.HandWeight = 1f;
+            }
+        }
+
+        private void CameraFx(float dt)
+        {
+            float fov = GameSettings.FieldOfView;
+            if (Mathf.Abs(fov - _baseFov) > 0.01f)
+            {
+                _baseFov = fov;
+            }
+
+            float zoom = _held != null && _held.Def.Kind == ItemKind.Gun ? (_held.Def.Id == ItemId.Rifle ? 0.55f : 0.8f) : 1f;
+            _cam.fieldOfView = _baseFov * Mathf.Lerp(1f, zoom, Mathf.SmoothStep(0f, 1f, _ads));
+
+            if (_shake > 0.001f && _pivot != null)
+            {
+                float s = _shake * _shake;
+                _pivot.localRotation *= Quaternion.Euler(
+                    (Mathf.PerlinNoise(Time.time * 25f, 0f) - 0.5f) * 6f * s,
+                    (Mathf.PerlinNoise(0f, Time.time * 25f) - 0.5f) * 6f * s,
+                    (Mathf.PerlinNoise(Time.time * 25f, 5f) - 0.5f) * 4f * s);
+                _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.5f);
+            }
+        }
+    }
+}

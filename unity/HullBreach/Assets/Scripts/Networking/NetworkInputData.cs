@@ -9,6 +9,9 @@ namespace HullBreach.Networking
         Crouch,
         Jump,
         UseItem,
+        Fire,
+        Aim,
+        Reload,
     }
 
     /// <summary>
@@ -25,5 +28,11 @@ namespace HullBreach.Networking
         public Vector2 LookDelta;
 
         public NetworkButtons Buttons;
+
+        /// <summary>Camera pitch in degrees (positive looks down), so other players see where you aim.</summary>
+        public float AimPitch;
+
+        /// <summary>Hotbar slot to switch to, 1-based; 0 = no change.</summary>
+        public byte SelectSlot;
     }
 }

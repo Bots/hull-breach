@@ -176,7 +176,130 @@ def metal_footstep(variant):
     return normalize((0.9 * thump + 0.7 * scuff + 0.12 * ring) * attack)
 
 
+# --- Weapons and items ---------------------------------------------------
+# Written to Assets/Resources/Sfx so the item code can load them by name.
+
+def gunshot(heavy):
+    """A shot inside a steel hull: a hard crack, a low body thump, then the room ringing it back."""
+    s = 1.6 if heavy else 1.1
+    t = t_axis(s)
+    crack = shaped_noise(s, 1200, 12000, tilt=-1.0) * decay(t, 0.006 if heavy else 0.004)
+    body = shaped_noise(s, 60, 900, tilt=-4.0) * decay(t, 0.06 if heavy else 0.04)
+    thump = np.sin(2 * np.pi * (55 if heavy else 85) * t * (1 - 0.3 * t)) * decay(t, 0.08 if heavy else 0.05)
+    tail = shaped_noise(s, 150, 3000, tilt=-3.5) * decay(t, 0.45 if heavy else 0.3) * 0.25
+    ring = sum(np.sin(2 * np.pi * f * t) * decay(t, 0.35) for f in (410, 1130, 2270)) * 0.02
+    attack = np.minimum(1, t / 0.0005)
+    return normalize((1.0 * crack + 0.9 * body + 0.8 * thump + tail + ring) * attack, -1.0)
+
+
+def dry_click():
+    """Hammer falling on an empty chamber."""
+    s = 0.25
+    t = t_axis(s)
+    tick = shaped_noise(s, 2500, 9000, tilt=-1.0) * decay(t, 0.0025)
+    tock = shaped_noise(s, 600, 3000, tilt=-2.0) * decay(np.maximum(t - 0.03, 0), 0.004) * (t > 0.03)
+    return normalize(tick + 0.7 * tock, -6.0)
+
+
+def reload_sound(heavy):
+    """Magazine out, magazine in, slide or bolt racked."""
+    s = 1.6 if heavy else 1.2
+    t = t_axis(s)
+    out = np.zeros_like(t)
+    hits = [(0.05, 0.6), (0.55, 1.0), (0.95 if not heavy else 1.15, 0.9), (1.05 if not heavy else 1.3, 0.7)]
+    for at, amp in hits:
+        tt = np.maximum(t - at, 0)
+        gate = t >= at
+        out += amp * gate * (shaped_noise(s, 1500, 8000, tilt=-1.5) * decay(tt, 0.006)
+                             + 0.4 * np.sin(2 * np.pi * rng.uniform(700, 1400) * tt) * decay(tt, 0.02))
+    return normalize(out, -4.0)
+
+
+def swing():
+    """Air moving past a heavy tool."""
+    s = 0.45
+    t = t_axis(s)
+    env = np.sin(np.pi * np.clip(t / 0.32, 0, 1)) ** 2
+    return normalize(shaped_noise(s, 300, 2500, tilt=-2.5) * env, -9.0)
+
+
+def clang(variant):
+    """Steel tool on steel plating."""
+    s = 1.0
+    t = t_axis(s)
+    hit = shaped_noise(s, 800, 9000, tilt=-1.5) * decay(t, 0.008)
+    modes = [rng.uniform(380, 520), rng.uniform(900, 1300), rng.uniform(1900, 2600), rng.uniform(3300, 4200)]
+    ring = sum(rng.uniform(0.4, 1.0) * np.sin(2 * np.pi * f * t) * decay(t, rng.uniform(0.08, 0.3)) for f in modes)
+    thud = np.sin(2 * np.pi * 120 * t) * decay(t, 0.03)
+    return normalize(hit + 0.35 * ring + 0.5 * thud, -2.0)
+
+
+def bullet_impact(variant):
+    """A round hitting the hull: short crack and a ping."""
+    s = 0.5
+    t = t_axis(s)
+    crack = shaped_noise(s, 1500, 10000, tilt=-1.0) * decay(t, 0.004)
+    ping = np.sin(2 * np.pi * rng.uniform(1800, 3200) * t) * decay(t, 0.06) * 0.3
+    return normalize(crack + ping, -5.0)
+
+
+def torch_loop():
+    """Propane torch roar, loopable."""
+    s = 2.0
+    roar = shaped_noise(s, 80, 4000, tilt=-2.0) * (0.85 + 0.15 * loop_sine(s, 9.0))
+    hiss = shaped_noise(s, 3000, 9000, tilt=-1.0) * 0.25
+    return normalize(roar + hiss, -6.0)
+
+
+def explosion():
+    """A charge going off in a corridor."""
+    s = 3.5
+    t = t_axis(s)
+    blast = shaped_noise(s, 20, 6000, tilt=-3.0) * decay(t, 0.25)
+    sub = np.sin(2 * np.pi * 38 * t * (1 - 0.15 * t)) * decay(t, 0.4)
+    debris = shaped_noise(s, 1500, 7000, tilt=-1.5) * decay(np.maximum(t - 0.25, 0), 0.6) * (t > 0.25) * 0.15
+    attack = np.minimum(1, t / 0.002)
+    return normalize((blast + 0.9 * sub + debris) * attack, -0.5)
+
+
+def small_click(freq):
+    """A switch: flashlight, pin, pickup latch."""
+    s = 0.2
+    t = t_axis(s)
+    return normalize(shaped_noise(s, 1500, 7000, tilt=-1.0) * decay(t, 0.003) + 0.5 * np.sin(2 * np.pi * freq * t) * decay(t, 0.015), -8.0)
+
+
+def pickup():
+    """Gear going into a pouch: rustle and a buckle."""
+    s = 0.5
+    t = t_axis(s)
+    rustle = shaped_noise(s, 600, 6000, tilt=-2.0) * np.sin(np.pi * np.clip(t / 0.3, 0, 1)) ** 2
+    buckle = np.sin(2 * np.pi * 1600 * t) * decay(np.maximum(t - 0.28, 0), 0.03) * (t > 0.28)
+    return normalize(0.6 * rustle + 0.5 * buckle, -7.0)
+
+
+def weapons():
+    write_ogg(gunshot(False), "../Resources/Sfx/pistol_shot.ogg")
+    write_ogg(gunshot(True), "../Resources/Sfx/rifle_shot.ogg")
+    write_ogg(dry_click(), "../Resources/Sfx/dry_fire.ogg")
+    write_ogg(reload_sound(False), "../Resources/Sfx/reload_pistol.ogg")
+    write_ogg(reload_sound(True), "../Resources/Sfx/reload_rifle.ogg")
+    write_ogg(swing(), "../Resources/Sfx/swing.ogg")
+    for v in range(1, 4):
+        write_ogg(clang(v), f"../Resources/Sfx/clang_{v:02d}.ogg")
+        write_ogg(bullet_impact(v), f"../Resources/Sfx/impact_{v:02d}.ogg")
+    write_ogg(torch_loop(), "../Resources/Sfx/torch_loop.ogg")
+    write_ogg(explosion(), "../Resources/Sfx/explosion.ogg")
+    write_ogg(small_click(2200), "../Resources/Sfx/flashlight_click.ogg")
+    write_ogg(small_click(3100), "../Resources/Sfx/pin_pull.ogg")
+    write_ogg(pickup(), "../Resources/Sfx/pickup.ogg")
+
+
 if __name__ == "__main__":
+    import sys
+    if "--weapons" in sys.argv:
+        weapons()
+        sys.exit(0)
     write_ogg(vent_hiss(), "Ambient/amb_vent_hiss.ogg")
     write_ogg(server_hum(), "Ambient/amb_server_hum.ogg")
     write_ogg(alarm_klaxon(), "Ambient/amb_alarm_klaxon.ogg")
@@ -185,3 +308,4 @@ if __name__ == "__main__":
     write_ogg(corridor_drone(), "Ambient/amb_corridor_drone.ogg")
     for v in range(1, 5):
         write_ogg(metal_footstep(v), f"SFX/footstep_metal_{v:02d}.ogg")
+    weapons()  # last, so the shared seed leaves the older sounds unchanged

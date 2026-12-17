@@ -25,6 +25,16 @@ Crew belongings, downloaded 2026-12-16:
   metal_toolbox, russian_food_cans_01, trashbag, signal_flashlight, wall_clock,
   metal_trash_can, small_oil_can_01
 
+Items and weapons, downloaded 2026-12-17:
+- Models (1K FBX): crowbar_01, service_pistol, bolt_action_rifle_7_62, sledgehammer_01,
+  propane_torch, pastic_torch_6v, stick_grenade, ammo_box
+
+## Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), MIT
+`Rocketbox/`: crew bodies Fire_Female_02, Fire_Female_03, Fire_Male_04, Fire_Male_07 and the
+idle, walk, run and crouch clips under `Rocketbox/Animations/`. Licence text in `Rocketbox/LICENSE.txt`.
+
+Downloaded 2026-12-17.
+
 ## ambientCG (https://ambientcg.com), CC0
 `AmbientCG/MetalWalkway013/`: MetalWalkway013 (2K JPG)
 

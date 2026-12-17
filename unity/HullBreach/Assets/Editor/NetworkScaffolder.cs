@@ -126,7 +126,7 @@ namespace HullBreach.Editor
             cameraPivot.transform.SetParent(root.transform, false);
             cameraPivot.transform.localPosition = new Vector3(0f, 1.6f, 0f);
             Camera cam = cameraPivot.AddComponent<Camera>();
-            cam.nearClipPlane = 0.05f;
+            cam.nearClipPlane = 0.02f; // first-person arms and items sit a few centimetres from the eye
             // Temporal AA: stops the panel seams, grating and thin rails from shimmering.
             var hdCam = cameraPivot.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
             hdCam.antialiasing = UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
@@ -137,6 +137,9 @@ namespace HullBreach.Editor
             root.AddComponent<Inventory>();
             root.AddComponent<HullBreach.Gameplay.PlayerSectionTracker>();
             PlayerItemUser itemUser = root.AddComponent<PlayerItemUser>();
+            root.AddComponent<PlayerWeapons>();
+            root.AddComponent<PlayerAvatar>();
+            root.AddComponent<FirstPersonView>();
             root.AddComponent<VoiceNetworkObject>();
 
             // Footsteps: four generated metal-deck variants (tools/generate_audio.py).

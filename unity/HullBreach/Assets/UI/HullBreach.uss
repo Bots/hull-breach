@@ -386,3 +386,273 @@
 
 .boot-block { position: absolute; left: 0; right: 0; top: 0; bottom: 0; justify-content: center; align-items: center; }
 .boot-logo { width: 900px; height: 147px; -unity-background-scale-mode: scale-to-fit; }
+
+/* ================================================================ in game */
+
+.hb-root.overlay { background-color: rgba(0, 0, 0, 0); }
+
+/* ---------------------------------------------------------------- pause */
+
+.hb-root.overlay.pause { background-color: rgba(4, 5, 6, 0.78); }
+
+.pause-column {
+    position: absolute;
+    left: 132px; top: 0; bottom: 0;
+    width: 900px;
+    justify-content: center;
+}
+
+.pause.wide .pause-column { width: 1100px; }
+
+.pause-kicker { margin-bottom: 6px; }
+
+.pause-title {
+    font-size: 92px;
+    letter-spacing: 6px;
+    color: var(--text);
+    margin: 0 0 34px -4px;
+}
+
+.confirm-title { font-size: 64px; margin-bottom: 30px; }
+
+.btn-row { flex-direction: row; }
+
+/* ---------------------------------------------------------------- settings */
+
+.settings { height: 860px; max-height: 92%; }
+
+.settings-title {
+    font-size: 72px;
+    letter-spacing: 5px;
+    margin: 0 0 18px -3px;
+}
+
+.settings-tabs {
+    flex-direction: row;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--line);
+    margin-bottom: 10px;
+}
+
+.settings-tab {
+    -unity-font-definition: url("/Assets/Art/Fonts/Oswald-Regular.ttf");
+    font-size: 24px;
+    letter-spacing: 3px;
+    color: var(--steel);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-bottom-width: 3px;
+    border-bottom-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+    margin: 0 34px -1px 0;
+    padding: 6px 0 10px 0;
+    transition-property: color, border-color;
+    transition-duration: 0.15s;
+}
+.settings-tab:hover { color: var(--text); }
+.settings-tab.on { color: var(--amber); border-bottom-color: var(--amber); }
+
+.settings-scroll { flex-grow: 1; }
+
+.set-header { margin: 26px 0 6px 0; }
+
+.set-row {
+    flex-direction: row;
+    align-items: center;
+    height: 58px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--line);
+    padding-right: 8px;
+}
+.set-row:hover { background-color: rgba(255, 138, 42, 0.05); }
+
+.set-name {
+    -unity-font-definition: url("/Assets/Art/Fonts/RobotoCondensed-Bold.ttf");
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--text);
+    flex-grow: 1;
+    padding-left: 4px;
+}
+
+.set-keys {
+    -unity-font-definition: url("/Assets/Art/Fonts/JetBrainsMono-Regular.ttf");
+    font-size: 16px;
+    color: var(--steel);
+    letter-spacing: 1px;
+}
+
+.set-value {
+    -unity-font-definition: url("/Assets/Art/Fonts/JetBrainsMono-Regular.ttf");
+    font-size: 18px;
+    color: var(--amber);
+    width: 86px;
+    -unity-text-align: middle-right;
+}
+
+.set-slider { width: 380px; margin: 0 8px 0 0; }
+.set-slider .unity-base-slider__tracker {
+    height: 4px;
+    margin-top: -2px;
+    background-color: rgba(236, 230, 220, 0.16);
+    border-width: 0;
+    border-radius: 0;
+}
+.set-slider .unity-base-slider__dragger {
+    width: 14px;
+    height: 26px;
+    margin-top: -13px;
+    background-color: var(--amber);
+    border-width: 0;
+    border-radius: 0;
+}
+.set-slider .unity-base-slider__dragger-border { display: none; }
+
+.set-picker { flex-direction: row; align-items: center; width: 474px; justify-content: flex-end; }
+
+.set-choice {
+    -unity-font-definition: url("/Assets/Art/Fonts/Oswald-Regular.ttf");
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: var(--amber);
+    width: 260px;
+    -unity-text-align: middle-center;
+}
+.set-choice.off { color: var(--steel); }
+
+.set-arrow {
+    -unity-font-definition: url("/Assets/Art/Fonts/JetBrainsMono-Regular.ttf");
+    font-size: 22px;
+    width: 40px;
+    height: 40px;
+    color: var(--steel);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: var(--line);
+    border-radius: 0;
+    margin: 0;
+    padding: 0;
+}
+.set-arrow:hover { color: var(--amber); border-color: var(--amber); }
+
+.settings-footer {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 22px;
+}
+
+/* ---------------------------------------------------------------- hud */
+
+.crosshair {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 0; height: 0;
+    transition-property: opacity;
+    transition-duration: 0.12s;
+}
+
+.cross-dot {
+    position: absolute;
+    left: -2px; top: -2px;
+    width: 4px; height: 4px;
+    background-color: rgba(236, 230, 220, 0.9);
+}
+
+.cross-tick { position: absolute; background-color: rgba(236, 230, 220, 0.75); }
+.cross-up, .cross-down { width: 2px; height: 9px; left: -1px; top: -4px; }
+.cross-left, .cross-right { width: 9px; height: 2px; left: -4px; top: -1px; }
+
+.hotbar {
+    position: absolute;
+    bottom: 36px; left: 0; right: 0;
+    flex-direction: row;
+    justify-content: center;
+}
+
+.hot-slot {
+    width: 150px;
+    height: 62px;
+    margin: 0 4px;
+    padding: 6px 10px;
+    background-color: rgba(8, 9, 11, 0.55);
+    border-top-width: 2px;
+    border-top-color: var(--line);
+    justify-content: space-between;
+    transition-property: border-color, background-color, translate;
+    transition-duration: 0.12s;
+}
+.hot-slot.on {
+    border-top-color: var(--amber);
+    background-color: rgba(255, 138, 42, 0.14);
+    translate: 0 -6px;
+}
+.hot-slot.empty { opacity: 0.4; }
+
+.hot-num {
+    -unity-font-definition: url("/Assets/Art/Fonts/JetBrainsMono-Regular.ttf");
+    font-size: 13px;
+    color: var(--steel);
+}
+.hot-slot.on .hot-num { color: var(--amber); }
+
+.hot-name {
+    -unity-font-definition: url("/Assets/Art/Fonts/RobotoCondensed-Bold.ttf");
+    font-size: 15px;
+    letter-spacing: 1px;
+    color: var(--text);
+    overflow: hidden;
+}
+
+.hot-count {
+    position: absolute;
+    right: 10px; top: 5px;
+    -unity-font-definition: url("/Assets/Art/Fonts/JetBrainsMono-Regular.ttf");
+    font-size: 13px;
+    color: var(--steel);
+}
+
+.ammo {
+    position: absolute;
+    right: 60px; bottom: 40px;
+    align-items: flex-end;
+}
+
+.ammo-row { flex-direction: row; align-items: flex-end; }
+
+.ammo-mag {
+    font-size: 72px;
+    color: var(--text);
+    margin: 0; padding: 0;
+    -unity-text-align: lower-right;
+}
+.ammo-mag.low { color: var(--red); }
+
+.ammo-reserve {
+    font-size: 24px;
+    color: var(--steel);
+    margin: 0 0 14px 10px;
+}
+
+.reload-bar {
+    width: 200px;
+    height: 3px;
+    background-color: rgba(236, 230, 220, 0.16);
+    margin-top: 6px;
+}
+.reload-fill { height: 3px; width: 0; background-color: var(--amber); }
+
+.fps { position: absolute; right: 24px; top: 18px; }
+
+/* settings from the main menu: the column widens and the header steps aside */
+.column.wide { width: 1100px; }
+.column.wide .logo, .column.wide .tagline { display: none; }
+
+.prompt {
+    position: absolute;
+    left: 0; right: 0; top: 56%;
+    -unity-text-align: middle-center;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--text);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}

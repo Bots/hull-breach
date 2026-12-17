@@ -89,6 +89,10 @@ namespace HullBreach.UI
             yield return Until(() => !LoadingScreen.Visible, 90f);
             yield return new WaitForSecondsRealtime(1.5f);
             yield return Shot("09_dive");
+            if (DiveShots.Enabled)
+            {
+                yield return DiveShots.Host(Shot, _dir);
+            }
 
             Debug.Log($"[MenuShots] done, active scene {SceneManager.GetActiveScene().name}");
             Application.Quit();
@@ -119,6 +123,11 @@ namespace HullBreach.UI
             yield return Shot("j2_loading");
             yield return Until(() => !LoadingScreen.Visible, 90f);
             yield return new WaitForSecondsRealtime(4f);
+            if (DiveShots.Enabled)
+            {
+                yield return DiveShots.Joiner(Shot, Path.GetDirectoryName(_joinFile));
+            }
+
             Debug.Log("[MenuShots] joiner done");
             Application.Quit();
         }
