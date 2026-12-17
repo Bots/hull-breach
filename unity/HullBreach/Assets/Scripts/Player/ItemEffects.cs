@@ -79,6 +79,9 @@ namespace HullBreach.Player
                     Spark(point, normal, 0.6f);
                     Sound("clang", point, 0.9f, 30f);
                     break;
+                case 3:
+                    Spark(point, normal, 0.8f); // hit something that moves: whatever it was plays its own sound
+                    break;
                 default:
                     Explosion(point, Physics.defaultPhysicsScene);
                     break;
@@ -146,6 +149,7 @@ namespace HullBreach.Player
             }
 
             Sound("explosion", at, 1f, 80f);
+            HullBreach.AI.ThreatNoise.Emit(at, HullBreach.AI.ThreatNoise.Blast);
             if (physics.Raycast(at + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 2f, ~0, QueryTriggerInteraction.Ignore))
             {
                 Hole(hit.point, hit.normal, true);

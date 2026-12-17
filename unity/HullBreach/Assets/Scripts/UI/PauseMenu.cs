@@ -161,6 +161,13 @@ namespace HullBreach.UI
             Page(2);
         }
 
+        /// <summary>Shut down the session and go back to the main menu (the end screen uses this too).</summary>
+        public static void LeaveToMenu()
+        {
+            Ensure();
+            _instance.LeaveDive();
+        }
+
         private async void LeaveDive()
         {
             Close();

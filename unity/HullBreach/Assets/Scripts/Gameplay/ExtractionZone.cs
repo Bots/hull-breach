@@ -16,7 +16,7 @@ namespace HullBreach.Gameplay
     /// SECOND time on a scene that already has a running Fusion
     /// session, which it was never written to handle (it creates a
     /// brand new NetworkRunner unconditionally) -- untested and risky
-    /// to ship blind. So this stops at a clean "DIVE COMPLETE" local
+    /// to ship blind. So this stops at a clean "DIVE COMPLETE" local (drawn by UI.EndScreen)
     /// overlay instead of actually reloading Lobby, which is enough to
     /// prove the full playable loop without gambling on an unverified
     /// code path. Fixing LobbyConnector for real re-entry is a known,
@@ -100,18 +100,6 @@ namespace HullBreach.Gameplay
             {
                 DiveComplete = true;
             }
-        }
-
-        private void OnGUI()
-        {
-            if (!DiveComplete)
-            {
-                return;
-            }
-
-            GUI.Box(new Rect(Screen.width / 2f - 150f, Screen.height / 2f - 40f, 300f, 80f), "");
-            GUIStyle style = new(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 20 };
-            GUI.Label(new Rect(Screen.width / 2f - 150f, Screen.height / 2f - 40f, 300f, 80f), "DIVE COMPLETE\n<size=12>Salvage stripped from Botsone Industries hull BN-0471</size>", style);
         }
     }
 }

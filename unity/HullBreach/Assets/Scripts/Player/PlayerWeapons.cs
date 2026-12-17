@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace HullBreach.Player
 {
-    /// <summary>Anything weapons can hurt. Nothing on the ship implements it yet; the threat will.</summary>
+    /// <summary>Anything weapons can hurt: the repo drones (HullBreach.AI.RepoDrone).</summary>
     public interface IDamageable
     {
         void TakeDamage(float amount, Vector3 point, Vector3 direction);
@@ -39,6 +39,7 @@ namespace HullBreach.Player
 
         private Inventory _inv;
         private PlayerController _controller;
+        private PlayerHealth _health;
         private NetworkButtons _prev;
         private float _burnTick;
 
@@ -60,6 +61,7 @@ namespace HullBreach.Player
         {
             _inv = GetComponent<Inventory>();
             _controller = GetComponent<PlayerController>();
+            _health = GetComponent<PlayerHealth>();
         }
 
         /// <summary>Eye position and aim direction, the same on every peer (body yaw plus networked pitch).</summary>
@@ -79,6 +81,14 @@ namespace HullBreach.Player
 
             NetworkButtons pressed = input.Buttons.GetPressed(_prev);
             _prev = input.Buttons;
+
+            if (_health != null && _health.Downed)
+            {
+                Aiming = false;
+                Burning = false;
+                LightOn = false;
+                return;
+            }
 
             if (input.SelectSlot > 0)
             {
@@ -182,7 +192,7 @@ namespace HullBreach.Player
             if (FirstHit(ray.origin, dir, def.Range, out RaycastHit hit))
             {
                 Hurt(hit, def, dir);
-                Rpc_Impact(hit.point, hit.normal, 0);
+                Rpc_Impact(hit.point, hit.normal, (byte)(Soft(hit.collider) ? 3 : 0));
             }
         }
 
@@ -235,7 +245,7 @@ namespace HullBreach.Player
                 }
 
                 Hurt(hit, def, ray.direction);
-                Rpc_Impact(hit.point, hit.normal, 1);
+                Rpc_Impact(hit.point, hit.normal, (byte)(Soft(hit.collider) ? 3 : 1));
                 break;
             }
         }
@@ -323,11 +333,18 @@ namespace HullBreach.Player
             return false;
         }
 
-        private static void Hurt(RaycastHit hit, ItemDef def, Vector3 dir)
+        /// <summary>Something that moves (a drone, a crewmate): sparks but no bullet hole, which would hang in the air once it moved.</summary>
+        private static bool Soft(Collider c) => c.GetComponentInParent<IDamageable>() != null || c.GetComponentInParent<PlayerController>() != null;
+
+        /// <summary>Raised on the attacker's machine when one of their hits lands on something that can be hurt, for the hit marker.</summary>
+        public static event System.Action<bool> HitConfirmed;
+
+        private void Hurt(RaycastHit hit, ItemDef def, Vector3 dir)
         {
             if (hit.collider.GetComponentInParent<IDamageable>() is IDamageable d)
             {
                 d.TakeDamage(def.Damage, hit.point, dir);
+                if (HasInputAuthority) HitConfirmed?.Invoke(d is HullBreach.AI.RepoDrone drone && drone.Health <= 0f);
             }
 
             if (hit.rigidbody != null && !hit.rigidbody.isKinematic)

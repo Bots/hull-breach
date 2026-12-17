@@ -39,6 +39,8 @@ namespace HullBreach.Player
         private const float EyeBelowTop = 0.2f;
 
         private CharacterController _controller;
+        private PlayerHealth _health;
+        private const float DownedHeight = 0.82f; // on the deck (the capsule can't go below twice its radius)
         private float _pitch;
 
         /// <summary>Fall speed. Networked so resimulated ticks fall identically.</summary>
@@ -71,6 +73,7 @@ namespace HullBreach.Player
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            _health = GetComponent<PlayerHealth>();
         }
 
         public override void Spawned()
@@ -136,13 +139,14 @@ namespace HullBreach.Player
             // everyone needs to see which way you're facing.
             transform.Rotate(Vector3.up, input.LookDelta.x * _lookSensitivity);
 
-            bool wantsCrouch = input.Buttons.IsSet(InputButton.Crouch);
+            bool down = _health != null && _health.Downed;
+            bool wantsCrouch = input.Buttons.IsSet(InputButton.Crouch) || down;
             bool wantsSprint = input.Buttons.IsSet(InputButton.Sprint) && !wantsCrouch;
 
             IsCrouching = wantsCrouch;
             IsSprinting = wantsSprint;
 
-            _controller.height = Mathf.MoveTowards(_controller.height, wantsCrouch ? _crouchHeight : _standHeight, Runner.DeltaTime * 4f);
+            _controller.height = Mathf.MoveTowards(_controller.height, down ? DownedHeight : wantsCrouch ? _crouchHeight : _standHeight, Runner.DeltaTime * 4f);
             // Keep the capsule's feet on the root so crouching shrinks it from the top, and the
             // eyes ride just under the top of the capsule.
             _controller.center = new Vector3(0f, _controller.height * 0.5f, 0f);
@@ -155,7 +159,7 @@ namespace HullBreach.Player
 
             float speed = wantsCrouch ? _crouchSpeed : (wantsSprint ? _sprintSpeed : _walkSpeed);
 
-            Vector3 moveDir = transform.right * input.MoveDirection.x + transform.forward * input.MoveDirection.y;
+            Vector3 moveDir = down ? Vector3.zero : transform.right * input.MoveDirection.x + transform.forward * input.MoveDirection.y;
             // Gravity: without it the player floated at the 1m spawn height, eyes up at the ceiling.
             VerticalVelocity = _controller.isGrounded ? -2f : VerticalVelocity - Gravity * Runner.DeltaTime;
             _controller.Move((moveDir * speed + Vector3.up * VerticalVelocity) * Runner.DeltaTime);

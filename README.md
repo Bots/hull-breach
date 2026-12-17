@@ -18,7 +18,9 @@ save file, not per-run.
 >   and the Cipher Lock target are randomized each dive.
 > - **No permadeath, roster, scars or skill tree yet.** There's no save
 >   system.
-> - **No threat yet.** Nothing is loose on the ship.
+> - **One threat type.** Botsone repo drones, one per section past the
+>   start room. They patrol, investigate alarms and gunfire, chase, and
+>   lunge in to zap you. A crewmate can get a downed player back up.
 >
 > Procedural sections, the crew roster and permadeath are planned for
 > Milestone A in [`docs/ROADMAP.md`](docs/ROADMAP.md). The MVP leaves them
@@ -164,7 +166,8 @@ movement/lobby, hand-built 5-section ship layout, comms degradation,
 all 3 puzzle room types wired into a playable lobby -> dive -> solve
 all 3 puzzles -> extraction loop). An art pass (modelled ship interior,
 lighting, signage, CC0 props) and an audio pass (positional SFX,
-footsteps, section ambience) are also in. Phase 5 (Threat AI) and
-Phase 6 (skill tree) have not started. See docs/MVP_PLAN.md for granular
+footsteps, section ambience) are also in, plus FPS crew with weapons and
+items. Phase 5 (Threat AI) is in: repo drones, player health, downed and
+revive, end screens. Phase 6 (skill tree) has not started. See docs/MVP_PLAN.md for granular
 phase status and `.serena/memories/task_completion.md` for the exact
 automated-test coverage.

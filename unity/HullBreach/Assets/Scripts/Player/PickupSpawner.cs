@@ -93,7 +93,7 @@ namespace HullBreach.Player
                 }
 
                 Spot spot = s;
-                runner.Spawn(prefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), PlayerRef.None,
+                runner.Spawn(prefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), null,
                     (_, obj) =>
                     {
                         var p = obj.GetComponent<ItemPickup>();

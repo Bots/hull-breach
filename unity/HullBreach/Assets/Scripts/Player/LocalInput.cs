@@ -20,11 +20,11 @@ namespace HullBreach.Player
         /// <summary>Degrees, positive looks down. Written by PlayerController from the local camera.</summary>
         public static float AimPitch { get; set; }
 
-        public static bool GameplayActive => Scripted || (Cursor.lockState == CursorLockMode.Locked && !PauseMenu.IsOpen);
+        public static bool GameplayActive => Scripted || (Cursor.lockState == CursorLockMode.Locked && !PauseMenu.IsOpen && !EndScreen.IsOpen);
 
         // Dev tools (DiveShots) drive the player through these instead of the mouse and keyboard.
         public static bool Scripted;
-        public static bool ScriptFire, ScriptAim, ScriptReload;
+        public static bool ScriptFire, ScriptAim, ScriptReload, ScriptInteract;
         public static float ScriptPitch;
 
         /// <summary>Scripted: turn the body by this many degrees on the next tick.</summary>

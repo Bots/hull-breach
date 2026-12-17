@@ -32,6 +32,10 @@ namespace HullBreach.Player
         private bool _wasReloading;
         private float _baseFov;
         private Hud _hud;
+        private PlayerHealth _health;
+        private float _down;
+
+        private static void OnLocalHit(float amount, Vector3 from) => _shake = Mathf.Max(_shake, 0.75f);
 
         /// <summary>Pitch to add this frame from weapon kick (negative is up). PlayerController takes it.</summary>
         public static float TakeRecoil()
@@ -63,6 +67,7 @@ namespace HullBreach.Player
             _controller = GetComponent<PlayerController>();
             _inv = GetComponent<Inventory>();
             _weapons = GetComponent<PlayerWeapons>();
+            _health = GetComponent<PlayerHealth>();
         }
 
         public override void Spawned()
@@ -74,7 +79,10 @@ namespace HullBreach.Player
             }
 
             _local = this;
+            PlayerHealth.LocalHit -= OnLocalHit;
+            PlayerHealth.LocalHit += OnLocalHit;
             PauseMenu.Ensure();
+            EndScreen.Ensure();
             _hud = Hud.Create(gameObject);
             _pivot = _controller != null ? _controller.CameraPivot : null;
             _cam = _pivot != null ? _pivot.GetComponentInChildren<Camera>(true) : Camera.main;
@@ -132,7 +140,8 @@ namespace HullBreach.Player
             }
 
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
-            ItemId id = _inv.Held;
+            bool down = _health != null && _health.Downed;
+            ItemId id = down ? ItemId.None : _inv.Held;
             if (id != _heldId || (_held == null && id != ItemId.None))
             {
                 _heldId = id;
@@ -326,6 +335,13 @@ namespace HullBreach.Player
 
             float zoom = _held != null && _held.Def.Kind == ItemKind.Gun ? (_held.Def.Id == ItemId.Rifle ? 0.55f : 0.8f) : 1f;
             _cam.fieldOfView = _baseFov * Mathf.Lerp(1f, zoom, Mathf.SmoothStep(0f, 1f, _ads));
+
+            // down on the deck: the view slumps over to one side
+            _down = Mathf.MoveTowards(_down, _health != null && _health.Downed ? 1f : 0f, dt * 1.5f);
+            if (_down > 0.001f && _pivot != null)
+            {
+                _pivot.localRotation *= Quaternion.Euler(0f, 0f, -22f * Mathf.SmoothStep(0f, 1f, _down));
+            }
 
             if (_shake > 0.001f && _pivot != null)
             {

@@ -155,6 +155,13 @@ before building puzzles on top of it.
 
 ## Phase 5 — Threat AI (1 enemy type)
 
+**Status:** built as the Botsone repo drone (`Scripts/AI/RepoDrone.cs`).
+Two changes from the plan below: it paths on a hand-placed waypoint graph
+(`ThreatNav.cs`) instead of a baked NavMesh, since each Fusion runner has
+its own physics scene, and a downed player can be revived by a crewmate
+(hold E for 3s) instead of being out for the dive. The 5.5 checkpoint
+still needs a human playtest.
+
 5.1. `ThreatAI.cs` state machine: Idle/Patrol → Investigate (on alert) →
      Chase → Attack → Search → Return to Patrol.
 5.2. NavMesh-baked patrol route through the Phase-2 layout.

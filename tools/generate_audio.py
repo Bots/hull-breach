@@ -295,10 +295,156 @@ def weapons():
     write_ogg(pickup(), "../Resources/Sfx/pickup.ogg")
 
 
+# --- Repo drone and player damage --------------------------------------------
+# Botsone's asset recovery drones: ducted rotors, a servo eye, a stun prod.
+
+def drone_hum():
+    """Four ducted fans, slightly out of tune with each other, loopable (1 s)."""
+    s = 1.0
+    sig = np.zeros(int(s * RATE))
+    for f in (118, 123, 131, 137):
+        blade = loop_sine(s, f) + 0.5 * loop_sine(s, f * 2) + 0.25 * loop_sine(s, f * 3)
+        sig += blade * (0.8 + 0.2 * loop_sine(s, 6 + f % 5))
+    air = shaped_noise(s, 200, 5000, tilt=-2.5) * (0.75 + 0.25 * loop_sine(s, 23))
+    whine = loop_sine(s, 1870) * 0.04 + loop_sine(s, 2960) * 0.02
+    return normalize(0.12 * sig + 0.9 * air + whine, -8.0)
+
+
+def chirp(f0, f1, seconds, at, t):
+    tt = np.maximum(t - at, 0)
+    env = np.sin(np.pi * np.clip(tt / seconds, 0, 1)) ** 0.6 * (t >= at)
+    phase = 2 * np.pi * (f0 * tt + (f1 - f0) * tt ** 2 / (2 * seconds))
+    sq = np.sign(np.sin(phase)) * 0.35 + np.sin(phase)
+    return sq * env
+
+
+def drone_alert():
+    """It saw you: two hard rising chirps and a servo snap."""
+    s = 0.7
+    t = t_axis(s)
+    sig = chirp(900, 1500, 0.09, 0.0, t) + chirp(1200, 2100, 0.14, 0.13, t)
+    servo = shaped_noise(s, 2000, 8000, tilt=-1.0) * decay(t, 0.01)
+    return normalize(sig + 0.4 * servo, -3.0)
+
+
+def drone_lost():
+    """Gave up on you: a slow falling two-tone."""
+    s = 0.8
+    t = t_axis(s)
+    return normalize(chirp(1400, 900, 0.18, 0.0, t) + 0.8 * chirp(1000, 600, 0.3, 0.24, t), -7.0)
+
+
+def drone_scan():
+    """Patrol sweep: three quiet beeps."""
+    s = 0.6
+    t = t_axis(s)
+    sig = sum(np.sin(2 * np.pi * 2400 * t) * ((t > at) & (t < at + 0.05)) * decay(np.maximum(t - at, 0), 0.03) for at in (0.0, 0.15, 0.3))
+    return normalize(sig, -14.0)
+
+
+def drone_charge():
+    """Stun prod winding up: a rising whine with a crackle building under it (0.6 s)."""
+    s = 0.7
+    t = t_axis(s)
+    f = 300 + 2600 * (t / 0.6) ** 1.6
+    whine = np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.clip(t / 0.6, 0, 1)
+    crackle = shaped_noise(s, 2000, 9000, tilt=-1.0) * (rng.random(len(t)) < 0.02 + 0.2 * np.clip(t / 0.6, 0, 1))
+    return normalize(whine + 0.5 * crackle, -4.0)
+
+
+def drone_zap():
+    """The discharge: a fat electric snap and a buzzing arc."""
+    s = 0.6
+    t = t_axis(s)
+    snap = shaped_noise(s, 500, 12000, tilt=-1.0) * decay(t, 0.012)
+    buzz = np.sign(np.sin(2 * np.pi * 120 * t)) * shaped_noise(s, 1000, 6000, tilt=-1.5) * decay(t, 0.12)
+    thump = np.sin(2 * np.pi * 70 * t) * decay(t, 0.05)
+    return normalize(snap + 0.7 * buzz + 0.6 * thump, -1.0)
+
+
+def drone_hit(variant):
+    """A round punching into the drone's shell: a thin tinny clank and a short electrical fizz."""
+    s = 0.5
+    t = t_axis(s)
+    clank = shaped_noise(s, 1500, 10000, tilt=-1.0) * decay(t, 0.006)
+    ring = sum(np.sin(2 * np.pi * rng.uniform(1100, 3800) * t) * decay(t, 0.05) for _ in range(3)) * 0.3
+    fizz = shaped_noise(s, 3000, 10000, tilt=0.0) * (rng.random(len(t)) < 0.15) * decay(np.maximum(t - 0.02, 0), 0.08)
+    return normalize(clank + ring + 0.5 * fizz, -3.0)
+
+
+def drone_die():
+    """Rotors spinning down, a power-down whine and a last crackle."""
+    s = 2.2
+    t = t_axis(s)
+    f = 2200 * np.exp(-t / 0.5) + 60
+    whine = np.sin(2 * np.pi * np.cumsum(f) / RATE) * decay(t, 0.8)
+    rotor = np.sin(2 * np.pi * np.cumsum(130 * np.exp(-t / 0.7) + 5) / RATE) * decay(t, 1.0)
+    pop = shaped_noise(s, 200, 9000, tilt=-1.5) * decay(t, 0.05)
+    crackle = shaped_noise(s, 2000, 9000, tilt=-1.0) * (rng.random(len(t)) < 0.03) * decay(t, 0.7)
+    return normalize(0.6 * whine + 0.6 * rotor + pop + 0.6 * crackle, -1.0)
+
+
+def player_hurt():
+    """Taking a hit through the suit: a muffled body thud and a breath knocked out."""
+    s = 0.6
+    t = t_axis(s)
+    thud = np.sin(2 * np.pi * 75 * t * (1 - 0.4 * t)) * decay(t, 0.06)
+    cloth = shaped_noise(s, 200, 2500, tilt=-3.0) * decay(t, 0.05)
+    breath = shaped_noise(s, 400, 3000, tilt=-2.0) * np.sin(np.pi * np.clip((t - 0.08) / 0.3, 0, 1)) ** 2 * (t > 0.08) * 0.35
+    return normalize(thud + 0.6 * cloth + breath, -3.0)
+
+
+def player_down():
+    """Going down: a heavy body on deck plating and a low tone that hangs."""
+    s = 2.5
+    t = t_axis(s)
+    fall = shaped_noise(s, 80, 3000, tilt=-3.0) * decay(np.maximum(t - 0.1, 0), 0.08) * (t > 0.1)
+    plate = sum(np.sin(2 * np.pi * f * t) * decay(t, 0.4) for f in (180, 410)) * 0.15
+    tone = (np.sin(2 * np.pi * 55 * t) + 0.5 * np.sin(2 * np.pi * 82.5 * t)) * np.clip(t / 0.4, 0, 1) * decay(t, 1.2) * 0.5
+    return normalize(fall + plate + tone, -3.0)
+
+
+def revive():
+    """Back up: a suit stim injector hiss and a rising pair of beeps."""
+    s = 0.9
+    t = t_axis(s)
+    hiss = shaped_noise(s, 2500, 9000, tilt=-1.0) * np.sin(np.pi * np.clip(t / 0.35, 0, 1)) ** 2
+    beeps = (np.sin(2 * np.pi * 880 * t) * ((t > 0.4) & (t < 0.5)) + np.sin(2 * np.pi * 1320 * t) * ((t > 0.55) & (t < 0.75))) * 0.5
+    return normalize(0.6 * hiss + beeps, -6.0)
+
+
+def heartbeat():
+    """Low-health heartbeat, loopable (1 s, 60 bpm)."""
+    s = 1.0
+    t = t_axis(s)
+    beat = lambda at, a: a * np.sin(2 * np.pi * 50 * np.maximum(t - at, 0)) * decay(np.maximum(t - at, 0), 0.05) * (t >= at)
+    return normalize(beat(0.0, 1.0) + beat(0.22, 0.7), -6.0)
+
+
+def threat():
+    write_ogg(drone_hum(), "../Resources/Sfx/drone_hum.ogg")
+    write_ogg(drone_alert(), "../Resources/Sfx/drone_alert.ogg")
+    write_ogg(drone_lost(), "../Resources/Sfx/drone_lost.ogg")
+    write_ogg(drone_scan(), "../Resources/Sfx/drone_scan.ogg")
+    write_ogg(drone_charge(), "../Resources/Sfx/drone_charge.ogg")
+    write_ogg(drone_zap(), "../Resources/Sfx/drone_zap.ogg")
+    for v in range(1, 4):
+        write_ogg(drone_hit(v), f"../Resources/Sfx/drone_hit_{v:02d}.ogg")
+    write_ogg(drone_die(), "../Resources/Sfx/drone_die.ogg")
+    write_ogg(player_hurt(), "../Resources/Sfx/player_hurt.ogg")
+    write_ogg(player_down(), "../Resources/Sfx/player_down.ogg")
+    write_ogg(revive(), "../Resources/Sfx/revive.ogg")
+    write_ogg(heartbeat(), "../Resources/Sfx/heartbeat.ogg")
+
+
+
 if __name__ == "__main__":
     import sys
     if "--weapons" in sys.argv:
         weapons()
+        sys.exit(0)
+    if "--threat" in sys.argv:
+        threat()
         sys.exit(0)
     write_ogg(vent_hiss(), "Ambient/amb_vent_hiss.ogg")
     write_ogg(server_hum(), "Ambient/amb_server_hum.ogg")
@@ -308,4 +454,5 @@ if __name__ == "__main__":
     write_ogg(corridor_drone(), "Ambient/amb_corridor_drone.ogg")
     for v in range(1, 5):
         write_ogg(metal_footstep(v), f"SFX/footstep_metal_{v:02d}.ogg")
-    weapons()  # last, so the shared seed leaves the older sounds unchanged
+    weapons()  # after the older sounds, so the shared seed leaves them unchanged
+    threat()

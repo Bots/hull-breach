@@ -125,6 +125,7 @@ namespace HullBreach.Networking
 
             _spawned[player] = spawned;
             HullBreach.Player.PickupSpawner.SpawnAll(runner);
+            HullBreach.AI.ThreatSpawner.SpawnAll(runner);
             Debug.Log($"[PlayerNetworkSpawner] Spawned player object for {player} at {spawnPos} (total now: {_spawned.Count}).");
         }
 

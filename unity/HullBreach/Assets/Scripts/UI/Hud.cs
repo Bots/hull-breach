@@ -5,8 +5,11 @@ using UnityEngine.UIElements;
 namespace HullBreach.UI
 {
     /// <summary>
-    /// The in-dive overlay: crosshair, the six-slot hotbar, ammo for the held gun (with a reload
-    /// bar), and an optional FPS counter. Made for the local player by FirstPersonView.
+    /// The in-dive overlay: crosshair and hit marker, the six-slot hotbar, ammo for the held gun
+    /// (with a reload bar), suit integrity (health), the downed screen and revive progress, and an
+    /// optional FPS counter. Taking hits flashes a red vignette and low health greys the picture
+    /// and starts a heartbeat, both through a post-processing volume of its own. Made for the
+    /// local player by FirstPersonView.
     /// </summary>
     public class Hud : MonoBehaviour
     {
@@ -22,6 +25,15 @@ namespace HullBreach.UI
         private readonly Label[] _slotCounts = new Label[Inventory.SlotCount];
         private readonly VisualElement[] _ticks = new VisualElement[4];
         private Label _mag, _reserve, _itemName, _fps;
+        private PlayerHealth _health;
+        private VisualElement _healthBox, _healthFill, _healthLag, _hitMarker, _downed, _reviveBar, _reviveFill;
+        private Label _healthNum;
+        private float _hitShow, _hurt, _lag = 1f;
+        private bool _kill;
+        private AudioSource _heart;
+        private UnityEngine.Rendering.Volume _volume;
+        private UnityEngine.Rendering.HighDefinition.Vignette _vignette;
+        private UnityEngine.Rendering.HighDefinition.ColorAdjustments _color;
         private float _spread, _fpsTimer;
         private int _fpsFrames, _lastShots;
 
@@ -34,6 +46,7 @@ namespace HullBreach.UI
             hud._weapons = player.GetComponent<PlayerWeapons>();
             hud._controller = player.GetComponent<PlayerController>();
             hud._interactor = player.GetComponent<PlayerInteractor>();
+            hud._health = player.GetComponent<PlayerHealth>();
             return hud;
         }
 
@@ -89,6 +102,53 @@ namespace HullBreach.UI
             _fps = UiAssets.Text("", "caption", "fps");
             _root.Add(_fps);
 
+            // suit integrity, bottom left
+            _healthBox = UiAssets.Box("health");
+            var hrow = UiAssets.Box("health-row");
+            hrow.Add(UiAssets.Text("SUIT", "kicker", "health-label"));
+            _healthNum = UiAssets.Text("100", "health-num", "display");
+            hrow.Add(_healthNum);
+            _healthBox.Add(hrow);
+            var hbar = UiAssets.Box("health-bar");
+            _healthLag = UiAssets.Box("health-lag");
+            _healthFill = UiAssets.Box("health-fill");
+            hbar.Add(_healthLag);
+            hbar.Add(_healthFill);
+            _healthBox.Add(hbar);
+            _root.Add(_healthBox);
+
+            // hit marker: four short diagonal ticks round the crosshair
+            _hitMarker = UiAssets.Box("hitmarker");
+            for (int i = 0; i < 4; i++)
+            {
+                var tick = UiAssets.Box("hit-tick");
+                float a = 45f + 90f * i;
+                tick.style.rotate = new Rotate(a);
+                tick.style.translate = new Translate(Mathf.Cos(a * Mathf.Deg2Rad) * 13f - 6f, Mathf.Sin(a * Mathf.Deg2Rad) * 13f - 1f);
+                _hitMarker.Add(tick);
+            }
+
+            _root.Add(_hitMarker);
+
+            _downed = UiAssets.Box("downed");
+            _downed.Add(UiAssets.Text("YOU'RE DOWN", "downed-title", "display"));
+            _downed.Add(UiAssets.Text("Your suit locked up. A crewmate can get you back on your feet.", "downed-hint"));
+            _root.Add(_downed);
+
+            _reviveBar = UiAssets.Box("revive-bar");
+            _reviveFill = UiAssets.Box("revive-fill");
+            _reviveBar.Add(_reviveFill);
+            _root.Add(_reviveBar);
+
+            PlayerWeapons.HitConfirmed += OnHitConfirmed;
+            PlayerHealth.LocalHit += OnHurt;
+            BuildVolume();
+            _heart = gameObject.AddComponent<AudioSource>();
+            _heart.clip = ItemEffects.Clip("heartbeat");
+            _heart.loop = true;
+            _heart.spatialBlend = 0f;
+            _heart.volume = 0f;
+
             if (_inv != null)
             {
                 _inv.SlotsChanged += Refresh;
@@ -113,6 +173,85 @@ namespace HullBreach.UI
             if (_interactor != null)
             {
                 _interactor.PromptChanged -= OnPrompt;
+            }
+
+            PlayerWeapons.HitConfirmed -= OnHitConfirmed;
+            PlayerHealth.LocalHit -= OnHurt;
+            if (_volume != null)
+            {
+                Destroy(_volume.profile);
+                Destroy(_volume.gameObject);
+            }
+        }
+
+        private void OnHitConfirmed(bool kill)
+        {
+            _hitShow = 1f;
+            _kill = kill;
+            ItemEffects.Sound("flashlight_click", Camera.main != null ? Camera.main.transform.position : transform.position, kill ? 0.9f : 0.5f, 5f);
+        }
+
+        private void OnHurt(float amount, Vector3 from) => _hurt = 1f;
+
+        private void BuildVolume()
+        {
+            var go = new GameObject("HudVolume");
+            go.transform.SetParent(transform, false);
+            _volume = go.AddComponent<UnityEngine.Rendering.Volume>();
+            _volume.isGlobal = true;
+            _volume.priority = 1001f;
+            _volume.profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+            _vignette = _volume.profile.Add<UnityEngine.Rendering.HighDefinition.Vignette>(true);
+            _vignette.color.Override(new Color(0.55f, 0.02f, 0.01f));
+            _vignette.intensity.Override(0f);
+            _vignette.smoothness.Override(0.9f);
+            _vignette.roundness.Override(0.7f);
+            _color = _volume.profile.Add<UnityEngine.Rendering.HighDefinition.ColorAdjustments>(true);
+            _color.saturation.Override(0f);
+        }
+
+        private void UpdateHealth(float dt)
+        {
+            if (_health == null || _health.Object == null || !_health.Object.IsValid)
+            {
+                _healthBox.style.display = DisplayStyle.None;
+                return;
+            }
+
+            float f = Mathf.Clamp01(_health.Fraction);
+            bool down = _health.Downed;
+            bool low = f < 0.35f && !down;
+            _healthBox.style.display = DisplayStyle.Flex;
+            _healthNum.text = Mathf.CeilToInt(_health.Health).ToString();
+            _healthFill.style.width = Length.Percent(f * 100f);
+            _lag = f > _lag ? f : Mathf.MoveTowards(_lag, f, dt * 0.35f);
+            _healthLag.style.width = Length.Percent(_lag * 100f);
+            _healthBox.EnableInClassList("low", low || down);
+
+            _downed.style.display = down ? DisplayStyle.Flex : DisplayStyle.None;
+            float revive = PlayerHealth.LocalReviveProgress;
+            _reviveBar.style.display = revive > 0f ? DisplayStyle.Flex : DisplayStyle.None;
+            _reviveFill.style.width = Length.Percent(revive * 100f);
+
+            _hitShow = Mathf.MoveTowards(_hitShow, 0f, dt * 5f);
+            _hitMarker.style.opacity = _hitShow;
+            _hitMarker.EnableInClassList("kill", _kill);
+
+            // red at the edges when hit, a slow pulse when low, the colour draining when down
+            _hurt = Mathf.MoveTowards(_hurt, 0f, dt * 1.6f);
+            float pulse = low ? (0.3f + 0.12f * Mathf.Sin(Time.time * Mathf.PI * 2f)) * (1f - f / 0.35f) + 0.25f : 0f;
+            if (_vignette != null)
+            {
+                _vignette.intensity.value = Mathf.Clamp01(Mathf.Max(_hurt * 0.7f, pulse, down ? 0.5f : 0f));
+                _color.saturation.value = down ? -85f : low ? Mathf.Lerp(-55f, 0f, f / 0.35f) : 0f;
+            }
+
+            if (_heart != null)
+            {
+                float want = (low || down) && !PauseMenu.IsOpen ? 0.6f * HullBreach.Audio.AudioVolumes.Get(HullBreach.Audio.AudioCategory.Sfx) : 0f;
+                _heart.volume = Mathf.MoveTowards(_heart.volume, want, dt);
+                if (_heart.volume > 0f && !_heart.isPlaying) _heart.Play();
+                if (_heart.volume <= 0f && _heart.isPlaying) _heart.Stop();
             }
         }
 
@@ -187,6 +326,13 @@ namespace HullBreach.UI
             float reload = _weapons != null ? _weapons.ReloadProgress : 0f;
             _reloadFill.parent.style.opacity = _weapons != null && _weapons.Reloading ? 1f : 0f;
             _reloadFill.style.width = Length.Percent(reload * 100f);
+
+            UpdateHealth(dt);
+            if (_health != null && _health.Downed)
+            {
+                _cross.style.opacity = 0f;
+                _ammoBox.style.display = DisplayStyle.None;
+            }
 
             _fps.style.display = GameSettings.ShowFps ? DisplayStyle.Flex : DisplayStyle.None;
             _fpsFrames++;

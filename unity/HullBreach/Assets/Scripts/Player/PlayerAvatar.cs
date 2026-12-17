@@ -23,6 +23,8 @@ namespace HullBreach.Player
         private float _speed, _strafeYaw;
         private int _shots, _swings;
         private float _swingT = 1f;
+        private float _downT;
+        private PlayerHealth _health;
 
         public int Suit { get; private set; }
 
@@ -31,6 +33,7 @@ namespace HullBreach.Player
             _controller = GetComponent<PlayerController>();
             _inv = GetComponent<Inventory>();
             _weapons = GetComponent<PlayerWeapons>();
+            _health = GetComponent<PlayerHealth>();
         }
 
         public override void Spawned()
@@ -89,19 +92,25 @@ namespace HullBreach.Player
             // strafing: turn the legs toward the way you're moving, up to 60 degrees
             float want = planar > 0.3f ? Mathf.Atan2(local.x, Mathf.Abs(local.z)) * Mathf.Rad2Deg * (backwards ? -1f : 1f) : 0f;
             _strafeYaw = Mathf.LerpAngle(_strafeYaw, Mathf.Clamp(want, -60f, 60f), 1f - Mathf.Exp(-dt * 8f));
-            _bodyRoot.localRotation = Quaternion.Euler(0f, _strafeYaw, 0f);
+            // down: flat on its back on the deck, centred on the capsule so a crewmate looking at
+            // the body is looking at something they can revive
+            bool down = _health != null && _health.Downed;
+            _downT = Mathf.MoveTowards(_downT, down ? 1f : 0f, dt * (down ? 2.2f : 1.5f));
+            float fall = Mathf.SmoothStep(0f, 1f, _downT);
+            _bodyRoot.localRotation = Quaternion.Euler(0f, _strafeYaw * (1f - fall), 0f) * Quaternion.Euler(-86f * fall, 0f, 9f * fall);
+            _bodyRoot.localPosition = new Vector3(0f, 0.13f * fall, 0.85f * fall);
 
             Animator a = _body.Animator;
             a.SetFloat("Speed", _speed);
-            a.SetBool("Crouch", _controller != null && _controller.IsCrouching);
-            _body.AimPitch = _controller != null ? _controller.AimPitch : 0f;
+            a.SetBool("Crouch", _controller != null && _controller.IsCrouching && !down);
+            _body.AimPitch = _controller != null && !down ? _controller.AimPitch : 0f;
 
             UpdateHeld(dt);
         }
 
         private void UpdateHeld(float dt)
         {
-            ItemId id = _inv != null ? _inv.Held : ItemId.None;
+            ItemId id = _inv != null && (_health == null || !_health.Downed) ? _inv.Held : ItemId.None;
             if (id != _heldId || (_held == null && id != ItemId.None))
             {
                 _heldId = id;
@@ -166,6 +175,7 @@ namespace HullBreach.Player
             if (_weapons.ShotCount != _shots)
             {
                 _shots = _weapons.ShotCount;
+                HullBreach.AI.ThreatNoise.Emit(_held.MuzzlePosition, _held.Def.Ammo == AmmoType.Rifle ? HullBreach.AI.ThreatNoise.Rifle : HullBreach.AI.ThreatNoise.Pistol);
                 if (!HasInputAuthority)
                 {
                     _held.Flash();

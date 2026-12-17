@@ -65,6 +65,23 @@ namespace HullBreach.Editor
             }
         }
 
+        /// <summary>A fresh empty scene with the item lighting and camera, writing shots to Screenshots/&lt;folder&gt;.</summary>
+        internal static void Begin(string folder)
+        {
+            _out = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Screenshots", folder));
+            Directory.CreateDirectory(_out);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Stage();
+        }
+
+        internal static void End()
+        {
+            _cam.targetTexture = null;
+            _rt.Release();
+        }
+
+        internal static void Shot(string name, Vector3 pos, Vector3 lookAt, float fov = 30f) => Shoot(name, pos, lookAt, 0f, fov);
+
         private static void Stage()
         {
             var sun = new GameObject("Key");

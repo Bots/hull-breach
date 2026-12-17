@@ -112,9 +112,17 @@ namespace HullBreach.Player
                     Collider c = Near[i];
                     Vector3 closest = c.ClosestPoint(at);
                     float falloff = 1f - Mathf.Clamp01(Vector3.Distance(at, closest) / def.Range);
-                    if (c.GetComponentInParent<IDamageable>() is IDamageable d)
+                    // walls take the blast: only what the fireball can reach gets hurt
+                    bool exposed = HullBreach.AI.ThreatNav.Clear(_physics, at + Vector3.up * 0.25f, Vector3.MoveTowards(closest, at, 0.05f));
+                    if (exposed && c.GetComponentInParent<IDamageable>() is IDamageable d)
                     {
                         d.TakeDamage(def.Damage * falloff, closest, (c.transform.position - at).normalized);
+                    }
+
+                    // and it doesn't care whose crew you're on
+                    if (exposed && c is CharacterController && c.GetComponentInParent<PlayerHealth>() is PlayerHealth crew)
+                    {
+                        crew.Rpc_Hit(def.Damage * falloff * 0.6f, at);
                     }
 
                     if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic)
