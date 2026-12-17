@@ -18,7 +18,7 @@ namespace HullBreach.Editor
     ///   Changing real window size to 2560 x 1440
     ///   InitializeOrResetSwapChain 1261x684    (backbuffer never resynced)
     /// Screen.width/height (and therefore all of OnGUI's coordinate
-    /// space, including LobbyDebugUI's Create Room / Join Room
+    /// space, including the old OnGUI lobby panel's Create Room / Join Room
     /// buttons) stayed locked to the stale 1261x684 figure while the
     /// real OS window -- and therefore incoming mouse coordinates --
     /// was 2560x1440. Net effect: every click lands roughly 2x off

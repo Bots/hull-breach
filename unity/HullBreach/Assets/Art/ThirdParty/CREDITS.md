@@ -29,3 +29,9 @@ Crew belongings, downloaded 2026-12-16:
 `AmbientCG/MetalWalkway013/`: MetalWalkway013 (2K JPG)
 
 Downloaded 2026-12-15.
+
+## Fonts (`Assets/Art/Fonts/`, licence texts alongside)
+Copied from the Photon packages already in the project, used by the menu and loading screens.
+- Oswald (SIL Open Font License 1.1), The Oswald Project Authors
+- Roboto Condensed Light / Regular / Bold (Apache License 2.0), Google
+- JetBrains Mono Regular (SIL Open Font License 1.1), JetBrains

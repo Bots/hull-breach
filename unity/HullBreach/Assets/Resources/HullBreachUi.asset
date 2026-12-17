@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b90ccc7d46eb517f9bfe2d47150bce4, type: 3}
+  m_Name: HullBreachUi
+  m_EditorClassIdentifier: 
+  Panel: {fileID: 11400000, guid: 67bf628ed9c36a86baf32c4c3e4b885c, type: 2}
+  Style: {fileID: 7433441132597879392, guid: 7168fa310a601d0cabf654b5fbee640e, type: 3}
+  Background: {fileID: 2800000, guid: 60d490c6902f3e2f78afa58be9af638e, type: 3}
+  Logo: {fileID: 2800000, guid: 5162d1ae846864aa7bd58188973e72f6, type: 3}
