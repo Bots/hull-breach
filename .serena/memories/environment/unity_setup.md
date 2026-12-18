@@ -53,3 +53,7 @@ writes PNGs of fixed viewpoints to `unity/HullBreach/Screenshots/`
 applies DerelictAtmosphere's volume and places the network-spawned doors
 and puzzle rooms, so shots match what players see. The Editor must be
 closed (lock file) as with every batchmode run.
+## Serena's C# server needs generated project files
+Serena uses Roslyn (csharp in .serena/project.yml), which reads the .slnx/.csproj files Unity generates. Those are gitignored and only exist after a sync. If symbol lookups miss Unity types or new files, regenerate them with the editor closed:
+`Unity -batchmode -quit -projectPath unity/HullBreach -executeMethod HullBreach.Editor.SolutionSync.Run`
+(or Tools > Hull Breach > Write Solution Files in the editor). It needs com.unity.ide.visualstudio in Packages/manifest.json.
