@@ -41,15 +41,22 @@ namespace HullBreach.Player
                 return;
             }
 
-            if (!_inventory.Contains(ItemId.RelayBeacon) || _relayBeaconPrefab == null)
+            PlaceBeacon();
+        }
+
+        /// <summary>Authority side: set a relay beacon down in front of the player, if they carry one. Q does this from anywhere; holding the beacon and clicking does too.</summary>
+        public bool PlaceBeacon()
+        {
+            if (!HasStateAuthority || !_inventory.Contains(ItemId.RelayBeacon) || _relayBeaconPrefab == null)
             {
-                return;
+                return false;
             }
 
             _inventory.Rpc_RequestRemove(ItemId.RelayBeacon);
 
             Vector3 placePos = transform.position + transform.forward * _placeDistance;
             Runner.Spawn(_relayBeaconPrefab, placePos, Quaternion.identity);
+            return true;
         }
     }
 }

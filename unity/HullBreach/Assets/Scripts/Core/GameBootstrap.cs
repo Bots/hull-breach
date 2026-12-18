@@ -6,10 +6,9 @@ namespace HullBreach.Core
     /// <summary>
     /// Lives on a GameObject in Bootstrap.unity (the scene every build
     /// actually launches into first, per Build Settings order). Its only
-    /// job is to get the player into a real scene -- MainMenu is still an
-    /// empty stub (no UI built yet, out of MVP scope per MVP_PLAN.md),
-    /// so for now this goes straight to Lobby, which already has a
-    /// working Create/Join/Ready/Start panel (LobbyDebugUI).
+    /// job is to get the player into a real scene. MainMenu.unity is an
+    /// unused stub; the menu lives in Lobby (HullBreach.UI.MainMenuView),
+    /// so this goes straight there behind the boot logo.
     ///
     /// Replaces Photon Fusion's own FusionBootstrap demo component,
     /// which was left on this scene from early Phase 0.7 connectivity
@@ -25,7 +24,8 @@ namespace HullBreach.Core
 
         private void Start()
         {
-            SceneManager.LoadScene(_nextSceneName);
+            HullBreach.UI.LoadingScreen.ShowBoot(_nextSceneName);
+            SceneManager.LoadSceneAsync(_nextSceneName);
         }
     }
 }

@@ -41,6 +41,11 @@ namespace HullBreach.Networking
         /// Dive.unity's own content, so its presence is a direct,
         /// loading-mode-agnostic signal instead.
         /// </summary>
+        private static readonly Vector3[] SpawnSpots =
+        {
+            new(-1.4f, 0.05f, -1.2f), new(1.4f, 0.05f, -1.2f), new(-1.4f, 0.05f, 1.2f), new(1.4f, 0.05f, 1.2f),
+        };
+
         private readonly Dictionary<PlayerRef, NetworkObject> _spawned = new();
         private readonly HashSet<PlayerRef> _pendingLocalJoin = new();
 
@@ -107,7 +112,10 @@ namespace HullBreach.Networking
             }
 
             // Feet on the deck (the CharacterController's base is the root). Slightly above so it doesn't start embedded.
-            Vector3 spawnPos = new(player.RawEncoded % 5 * 2f, 0.05f, 0f);
+            // One of four spots in the middle of room A (a 12 m square around the origin). This used to be
+            // x = 2 * player along a line, which put the second player inside the east wall at x = 6 and
+            // pushed them out of the hull, and the third and fourth outside the ship altogether.
+            Vector3 spawnPos = SpawnSpots[Mathf.Abs(player.PlayerId - 1) % SpawnSpots.Length];
 
             NetworkObject spawned = runner.Spawn(
                 _playerPrefab,
@@ -116,6 +124,8 @@ namespace HullBreach.Networking
                 player);
 
             _spawned[player] = spawned;
+            HullBreach.Player.PickupSpawner.SpawnAll(runner);
+            HullBreach.AI.ThreatSpawner.SpawnAll(runner);
             Debug.Log($"[PlayerNetworkSpawner] Spawned player object for {player} at {spawnPos} (total now: {_spawned.Count}).");
         }
 
@@ -142,6 +152,16 @@ namespace HullBreach.Networking
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
 
+            // Pitch and slot choice are owned by the local player (camera, hotbar keys). With a menu
+            // open or the cursor free, nothing else reaches the simulation.
+            data.AimPitch = HullBreach.Player.LocalInput.AimPitch;
+            data.SelectSlot = HullBreach.Player.LocalInput.TakeSlotRequest();
+            if (!HullBreach.Player.LocalInput.GameplayActive)
+            {
+                input.Set(data);
+                return;
+            }
+
             if (kb != null)
             {
                 Vector2 move = Vector2.zero;
@@ -155,11 +175,26 @@ namespace HullBreach.Networking
                 data.Buttons.Set(InputButton.Crouch, kb[Key.LeftCtrl].isPressed);
                 data.Buttons.Set(InputButton.Jump, kb[Key.Space].isPressed);
                 data.Buttons.Set(InputButton.UseItem, kb[Key.Q].isPressed);
+                data.Buttons.Set(InputButton.Reload, kb[Key.R].isPressed);
             }
 
             if (mouse != null)
             {
-                data.LookDelta = mouse.delta.ReadValue();
+                data.LookDelta = HullBreach.Player.LocalInput.TakeLook() * HullBreach.UI.GameSettings.MouseSensitivity;
+                data.Buttons.Set(InputButton.Fire, mouse.leftButton.isPressed);
+                data.Buttons.Set(InputButton.Aim, mouse.rightButton.isPressed);
+            }
+
+            if (HullBreach.Player.LocalInput.Scripted)
+            {
+                if (mouse == null)
+                {
+                    data.LookDelta = HullBreach.Player.LocalInput.TakeLook() * HullBreach.UI.GameSettings.MouseSensitivity;
+                }
+
+                data.Buttons.Set(InputButton.Fire, HullBreach.Player.LocalInput.ScriptFire);
+                data.Buttons.Set(InputButton.Aim, HullBreach.Player.LocalInput.ScriptAim);
+                data.Buttons.Set(InputButton.Reload, HullBreach.Player.LocalInput.ScriptReload);
             }
 
             input.Set(data);

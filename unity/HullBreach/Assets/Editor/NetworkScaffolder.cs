@@ -95,18 +95,15 @@ namespace HullBreach.Editor
             so.FindProperty("_lobbyManagerPrefab").objectReferenceValue = lobbyManagerPrefab;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // Minimal IMGUI lobby UI (create/join/ready-up) so a human
-            // can actually click through this in Play Mode -- real
-            // Canvas/TMP UI is Phase 8, but Phase 1.6's human playtest
-            // checkpoint needs *something* clickable now.
-            LobbyDebugUI debugUi = connectorGo.AddComponent<LobbyDebugUI>();
-            var debugUiSo = new SerializedObject(debugUi);
-            debugUiSo.FindProperty("_connector").objectReferenceValue = connector;
-            debugUiSo.ApplyModifiedPropertiesWithoutUndo();
+            // The front end (title, join, crew room). It finds the connector itself, but wire it anyway.
+            var menu = connectorGo.AddComponent<HullBreach.UI.MainMenuView>();
+            var menuSo = new SerializedObject(menu);
+            menuSo.FindProperty("_connector").objectReferenceValue = connector;
+            menuSo.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"NetworkScaffolder: wired LobbyConnector + LobbyDebugUI into Lobby.unity (runnerPrefab={(runnerPrefab == null ? "NULL" : "ok")}, lobbyManagerPrefab={(lobbyManagerPrefab == null ? "NULL" : "ok")}).");
+            Debug.Log($"NetworkScaffolder: wired LobbyConnector + MainMenuView into Lobby.unity (runnerPrefab={(runnerPrefab == null ? "NULL" : "ok")}, lobbyManagerPrefab={(lobbyManagerPrefab == null ? "NULL" : "ok")}).");
         }
 
         private static NetworkObject CreatePlayerPrefab(NetworkObject relayBeaconPrefab)
@@ -129,7 +126,7 @@ namespace HullBreach.Editor
             cameraPivot.transform.SetParent(root.transform, false);
             cameraPivot.transform.localPosition = new Vector3(0f, 1.6f, 0f);
             Camera cam = cameraPivot.AddComponent<Camera>();
-            cam.nearClipPlane = 0.05f;
+            cam.nearClipPlane = 0.02f; // first-person arms and items sit a few centimetres from the eye
             // Temporal AA: stops the panel seams, grating and thin rails from shimmering.
             var hdCam = cameraPivot.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
             hdCam.antialiasing = UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
@@ -140,6 +137,9 @@ namespace HullBreach.Editor
             root.AddComponent<Inventory>();
             root.AddComponent<HullBreach.Gameplay.PlayerSectionTracker>();
             PlayerItemUser itemUser = root.AddComponent<PlayerItemUser>();
+            root.AddComponent<PlayerWeapons>();
+            root.AddComponent<PlayerAvatar>();
+            root.AddComponent<FirstPersonView>();
             root.AddComponent<VoiceNetworkObject>();
 
             // Footsteps: four generated metal-deck variants (tools/generate_audio.py).

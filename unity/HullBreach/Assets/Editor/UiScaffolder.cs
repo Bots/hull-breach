@@ -12,76 +12,15 @@ namespace HullBreach.Editor
     /// still real Phase 8 scope per GameBootstrap's own doc comment --
     /// MainMenu.unity stays an unused stub, out of scope here too).
     ///
-    /// Lobby gets a backdrop (background + logo) behind the existing
-    /// LobbyDebugUI's OnGUI panel -- OnGUI always draws on top of
-    /// regular Canvas/3D rendering, so the functional debug UI is
-    /// completely untouched, just no longer floating over a blank
-    /// scene. Dive gets a 2-icon corner HUD (see DiveHud's doc comment
-    /// for why only 2 of the 3 generated icons are wired in).
+    /// Dive gets a 2-icon corner HUD (see DiveHud's doc comment for why
+    /// only 2 of the 3 generated icons are wired in). The Lobby backdrop
+    /// that used to live here is now part of the real front end, see
+    /// MenuScaffolder and HullBreach.UI.MainMenuView.
     /// </summary>
     public static class UiScaffolder
     {
-        private const string LogoPath = "Assets/Art/Generated/Menu/hull_breach_logo.png";
-        private const string BackgroundPath = "Assets/Art/Generated/Menu/menu_background.jpg";
         private const string AlarmIconPath = "Assets/Art/Generated/UI/icon_alarm.png";
         private const string CommsIconPath = "Assets/Art/Generated/UI/icon_comms_distortion.png";
-
-        [MenuItem("Tools/Hull Breach/Build Lobby Backdrop")]
-        public static void BuildLobbyBackdrop()
-        {
-            var scene = EditorSceneManager.OpenScene("Assets/Scenes/Lobby.unity");
-
-            GameObject existing = GameObject.Find("LobbyBackdropCanvas");
-            if (existing != null)
-            {
-                Object.DestroyImmediate(existing);
-            }
-
-            Texture2D background = AssetDatabase.LoadAssetAtPath<Texture2D>(BackgroundPath);
-            Texture2D logo = AssetDatabase.LoadAssetAtPath<Texture2D>(LogoPath);
-            if (background == null || logo == null)
-            {
-                Debug.LogError("UiScaffolder: generated Menu art not found -- run this after the art pass lands.");
-                return;
-            }
-
-            GameObject canvasGo = new("LobbyBackdropCanvas");
-            Canvas canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            // Draws behind everything else by default (lowest sort order,
-            // and OnGUI always renders after Canvas regardless of sort
-            // order anyway) -- explicit anyway so intent is clear.
-            canvas.sortingOrder = -100;
-            canvasGo.AddComponent<CanvasScaler>();
-            canvasGo.AddComponent<GraphicRaycaster>();
-
-            GameObject bgGo = new("Background");
-            bgGo.transform.SetParent(canvasGo.transform, false);
-            RawImage bgImage = bgGo.AddComponent<RawImage>();
-            bgImage.texture = background;
-            RectTransform bgRect = bgGo.GetComponent<RectTransform>();
-            bgRect.anchorMin = Vector2.zero;
-            bgRect.anchorMax = Vector2.one;
-            bgRect.offsetMin = Vector2.zero;
-            bgRect.offsetMax = Vector2.zero;
-
-            GameObject logoGo = new("Logo");
-            logoGo.transform.SetParent(canvasGo.transform, false);
-            RawImage logoImage = logoGo.AddComponent<RawImage>();
-            logoImage.texture = logo;
-            RectTransform logoRect = logoGo.GetComponent<RectTransform>();
-            logoRect.anchorMin = new Vector2(0.5f, 1f);
-            logoRect.anchorMax = new Vector2(0.5f, 1f);
-            logoRect.pivot = new Vector2(0.5f, 1f);
-            logoRect.anchoredPosition = new Vector2(0f, -24f);
-            const float logoAspect = 2720f / 1530f;
-            const float logoWidth = 420f;
-            logoRect.sizeDelta = new Vector2(logoWidth, logoWidth / logoAspect);
-
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            Debug.Log("UiScaffolder: Lobby backdrop built (background + logo behind the existing debug UI).");
-        }
 
         [MenuItem("Tools/Hull Breach/Build Dive HUD")]
         public static void BuildDiveHud()

@@ -158,7 +158,15 @@ namespace HullBreach.Networking
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, System.ReadOnlySpan<byte> data) { }
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
         public void OnSceneLoadDone(NetworkRunner runner) { }
-        public void OnSceneLoadStart(NetworkRunner runner) { }
+        public void OnSceneLoadStart(NetworkRunner runner)
+        {
+            // Every peer, not just the host who pressed Start Dive, gets the descent screen.
+            // The first scene load (joining the room) happens while the menu says "connecting".
+            if (HullBreach.UI.MainMenuView.Instance != null && HullBreach.UI.MainMenuView.Instance.Current == HullBreach.UI.MainMenuView.State.Room)
+            {
+                HullBreach.UI.LoadingScreen.ShowDive();
+            }
+        }
         public void OnObjectExitAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
         public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
     }

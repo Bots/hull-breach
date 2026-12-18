@@ -39,16 +39,26 @@ namespace HullBreach.Player
         private const float EyeBelowTop = 0.2f;
 
         private CharacterController _controller;
+        private PlayerHealth _health;
+        private const float DownedHeight = 0.82f; // on the deck (the capsule can't go below twice its radius)
         private float _pitch;
 
         /// <summary>Fall speed. Networked so resimulated ticks fall identically.</summary>
         [Networked] private float VerticalVelocity { get; set; }
 
-        /// <summary>True while crouched -- Phase 4/5 (noise/visibility checks) will want to read this.</summary>
-        public bool IsCrouching { get; private set; }
+        /// <summary>True while crouched. Networked so other players' bodies crouch too; Phase 4/5 noise checks read it.</summary>
+        [Networked] public NetworkBool IsCrouching { get; private set; }
 
         /// <summary>True while sprinting -- Phase 5's AI noise detection will want to read this.</summary>
-        public bool IsSprinting { get; private set; }
+        [Networked] public NetworkBool IsSprinting { get; private set; }
+
+        /// <summary>Where this player is looking, up/down, in degrees (positive is down). Networked for remote bodies.</summary>
+        [Networked] public float AimPitch { get; private set; }
+
+        public Transform CameraPivot => _cameraPivot;
+
+        /// <summary>Degrees of turn per unit of look input.</summary>
+        public float LookSensitivity => _lookSensitivity;
 
         /// <summary>
         /// The locally-owned player's PlayerController, or null before
@@ -63,6 +73,7 @@ namespace HullBreach.Player
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            _health = GetComponent<PlayerHealth>();
         }
 
         public override void Spawned()
@@ -78,8 +89,20 @@ namespace HullBreach.Player
             if (HasInputAuthority)
             {
                 Local = this;
+                LocalInput.Ensure();
                 LockCursor();
+
+                LogFooting();
             }
+        }
+
+        /// <summary>One line on where we spawned and whether there's deck under us, for multiplayer bug reports.</summary>
+        private void LogFooting()
+        {
+            var boot = FindAnyObjectByType<HullBreach.Gameplay.DiveSceneBootstrap>();
+            bool deck = gameObject.scene.GetPhysicsScene().Raycast(transform.position + Vector3.up, Vector3.down, out RaycastHit hit, 5f);
+            Debug.Log($"[PlayerController] local player at {transform.position} in scene '{gameObject.scene.name}', runner scene '{Runner.SimulationUnityScene.name}', " +
+                      $"ship scene '{(boot != null ? boot.gameObject.scene.name : "none")}', deck below: {(deck ? hit.collider.name : "NONE")}");
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -91,13 +114,13 @@ namespace HullBreach.Player
             }
         }
 
-        private static void LockCursor()
+        public static void LockCursor()
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
-        private static void UnlockCursor()
+        public static void UnlockCursor()
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -110,17 +133,20 @@ namespace HullBreach.Player
                 return;
             }
 
+            AimPitch = input.AimPitch;
+
             // Yaw (left/right look) rotates the whole networked body --
             // everyone needs to see which way you're facing.
             transform.Rotate(Vector3.up, input.LookDelta.x * _lookSensitivity);
 
-            bool wantsCrouch = input.Buttons.IsSet(InputButton.Crouch);
+            bool down = _health != null && _health.Downed;
+            bool wantsCrouch = input.Buttons.IsSet(InputButton.Crouch) || down;
             bool wantsSprint = input.Buttons.IsSet(InputButton.Sprint) && !wantsCrouch;
 
             IsCrouching = wantsCrouch;
             IsSprinting = wantsSprint;
 
-            _controller.height = Mathf.MoveTowards(_controller.height, wantsCrouch ? _crouchHeight : _standHeight, Runner.DeltaTime * 4f);
+            _controller.height = Mathf.MoveTowards(_controller.height, down ? DownedHeight : wantsCrouch ? _crouchHeight : _standHeight, Runner.DeltaTime * 4f);
             // Keep the capsule's feet on the root so crouching shrinks it from the top, and the
             // eyes ride just under the top of the capsule.
             _controller.center = new Vector3(0f, _controller.height * 0.5f, 0f);
@@ -133,7 +159,7 @@ namespace HullBreach.Player
 
             float speed = wantsCrouch ? _crouchSpeed : (wantsSprint ? _sprintSpeed : _walkSpeed);
 
-            Vector3 moveDir = transform.right * input.MoveDirection.x + transform.forward * input.MoveDirection.y;
+            Vector3 moveDir = down ? Vector3.zero : transform.right * input.MoveDirection.x + transform.forward * input.MoveDirection.y;
             // Gravity: without it the player floated at the 1m spawn height, eyes up at the ceiling.
             VerticalVelocity = _controller.isGrounded ? -2f : VerticalVelocity - Gravity * Runner.DeltaTime;
             _controller.Move((moveDir * speed + Vector3.up * VerticalVelocity) * Runner.DeltaTime);
@@ -145,21 +171,28 @@ namespace HullBreach.Player
             // intentionally NOT networked, read directly off the mouse
             // every regular Unity frame (not gated on the fixed
             // simulation tick) for smooth, non-stepped mouse feel.
-            if (!HasInputAuthority || _cameraPivot == null || Mouse.current == null)
+            if (!HasInputAuthority || _cameraPivot == null)
             {
                 return;
             }
 
-            // Escape frees the cursor (alt-tab, click the Editor's own
-            // UI, etc.) without leaving Play Mode; clicking back into
-            // the Game view re-locks it. Standard first-person pattern
-            // -- without this, Cursor.lockState.Locked would trap the
-            // cursor with no way back out short of stopping Play Mode.
-            if (Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame)
+            if (LocalInput.Scripted)
             {
-                UnlockCursor();
+                LocalInput.ScriptPitch = Mathf.Clamp(LocalInput.ScriptPitch + FirstPersonView.TakeRecoil(), _minPitch, _maxPitch);
+                _pitch = LocalInput.ScriptPitch;
+                _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+                LocalInput.AimPitch = _pitch;
+                return;
             }
-            else if (Cursor.lockState != CursorLockMode.Locked && Mouse.current.leftButton.wasPressedThisFrame)
+
+            if (Mouse.current == null)
+            {
+                return;
+            }
+
+            // Escape opens the pause menu (HullBreach.UI.PauseMenu), which frees the cursor. If the
+            // cursor got freed some other way (alt-tab), clicking back into the game re-locks it.
+            if (Cursor.lockState != CursorLockMode.Locked && !HullBreach.UI.PauseMenu.IsOpen && Mouse.current.leftButton.wasPressedThisFrame)
             {
                 LockCursor();
             }
@@ -169,9 +202,11 @@ namespace HullBreach.Player
                 return; // don't read look input while the cursor is free -- same convention as Escape pausing look.
             }
 
-            Vector2 delta = Mouse.current.delta.ReadValue();
-            _pitch = Mathf.Clamp(_pitch - delta.y * _lookSensitivity, _minPitch, _maxPitch);
+            Vector2 delta = Mouse.current.delta.ReadValue() * HullBreach.UI.GameSettings.MouseSensitivity;
+            float invert = HullBreach.UI.GameSettings.InvertY ? -1f : 1f;
+            _pitch = Mathf.Clamp(_pitch - delta.y * _lookSensitivity * invert + FirstPersonView.TakeRecoil(), _minPitch, _maxPitch);
             _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            LocalInput.AimPitch = _pitch;
         }
     }
 }

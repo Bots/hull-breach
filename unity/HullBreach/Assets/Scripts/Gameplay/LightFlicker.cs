@@ -27,6 +27,10 @@ namespace HullBreach.Gameplay
         [Tooltip("Chance per second of a sharper dropout flicker, on top of the smooth wobble -- sells 'failing', not just 'ambient shimmer'.")]
         [SerializeField] private float _dropoutChancePerSecond = 0.15f;
         [SerializeField] private float _dropoutDurationSeconds = 0.08f;
+        [Tooltip("Optional second light that dims with this one, e.g. the haze under a ceiling lamp.")]
+        [SerializeField] private Light _follower;
+
+        private float _followerBase;
 
         private float _noiseOffset;
         private float _dropoutTimer;
@@ -45,6 +49,7 @@ namespace HullBreach.Gameplay
 
             _noiseOffset = GetInstanceID() * 0.137f; // arbitrary irrational-ish multiplier so adjacent instance IDs don't alias into similar phases.
             _baseIntensity = _light != null ? _light.intensity : _baseIntensity;
+            _followerBase = _follower != null ? _follower.intensity : 0f;
         }
 
         private void Update()
@@ -57,7 +62,7 @@ namespace HullBreach.Gameplay
             if (_dropoutTimer > 0f)
             {
                 _dropoutTimer -= Time.deltaTime;
-                _light.intensity = _baseIntensity * 0.1f;
+                Set(_baseIntensity * 0.1f);
                 return;
             }
 
@@ -68,7 +73,16 @@ namespace HullBreach.Gameplay
             }
 
             float noise = Mathf.PerlinNoise(_noiseOffset, Time.time * _flickerSpeed);
-            _light.intensity = _baseIntensity + (noise - 0.5f) * 2f * _flickerAmount;
+            Set(_baseIntensity + (noise - 0.5f) * 2f * _flickerAmount);
+        }
+
+        private void Set(float intensity)
+        {
+            _light.intensity = intensity;
+            if (_follower != null && _baseIntensity > 0f)
+            {
+                _follower.intensity = _followerBase * intensity / _baseIntensity;
+            }
         }
     }
 }

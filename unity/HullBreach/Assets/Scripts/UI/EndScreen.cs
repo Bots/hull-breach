@@ -1,0 +1,129 @@
+using System.Linq;
+using Fusion;
+using HullBreach.AI;
+using HullBreach.Gameplay;
+using HullBreach.Player;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace HullBreach.UI
+{
+    /// <summary>
+    /// How a dive ends: everyone made it to extraction, or the whole crew is down. Watches both
+    /// from the networked state every peer already has (ExtractionZone, each player's
+    /// PlayerHealth), so it needs no network object of its own. Replaces ExtractionZone's old
+    /// OnGUI box. Shows what the run cost and offers the way back to the main menu.
+    /// </summary>
+    public class EndScreen : MonoBehaviour
+    {
+        private const float FailAfter = 2.5f; // a moment to see it coming, in case a revive is already under way
+
+        private static EndScreen _instance;
+        public static bool IsOpen => _instance != null && _instance._shown;
+
+        private UIDocument _doc;
+        private VisualElement _root;
+        private Label _kicker, _title, _body, _stats;
+        private bool _shown;
+        private float _allDown, _check;
+
+        public static void Ensure()
+        {
+            if (_instance == null)
+            {
+                var go = new GameObject("EndScreen");
+                DontDestroyOnLoad(go);
+                _instance = go.AddComponent<EndScreen>();
+            }
+        }
+
+        private void Start()
+        {
+            _doc = UiAssets.Document("EndScreen", 450, out _root, transform);
+            _root.AddToClassList("overlay");
+            _root.AddToClassList("pause");
+            _root.AddToClassList("end");
+            var column = UiAssets.Box("pause-column");
+            _root.Add(column);
+            _kicker = UiAssets.Text("", "kicker", "pause-kicker");
+            _title = UiAssets.Text("", "pause-title", "display", "end-title");
+            _body = UiAssets.Text("", "end-body");
+            _stats = UiAssets.Text("", "caption", "end-stats");
+            column.Add(_kicker);
+            column.Add(_title);
+            column.Add(_body);
+            column.Add(_stats);
+            var row = UiAssets.Box("btn-row");
+            row.Add(MainMenuView.Btn("RETURN TO MENU", PauseMenu.LeaveToMenu, "primary"));
+            column.Add(row);
+            _root.style.display = DisplayStyle.None;
+        }
+
+        private void Update()
+        {
+            if (_root == null) return;
+            PlayerController local = PlayerController.Local;
+            if (local == null || local.Object == null)
+            {
+                if (_shown) Hide();
+                _allDown = 0f;
+                return;
+            }
+
+            if (_shown || (_check -= Time.deltaTime) > 0f) return;
+            _check = 0.25f;
+            NetworkRunner runner = local.Runner;
+
+            var zone = FindAnyObjectByType<ExtractionZone>();
+            if (zone != null && zone.DiveComplete)
+            {
+                Show(true, runner);
+                return;
+            }
+
+            var crew = PlayerHealth.All.Where(h => h != null && h.Object != null && h.Runner == runner).ToList();
+            bool wiped = crew.Count > 0 && crew.All(h => h.Downed);
+            _allDown = wiped ? _allDown + 0.25f : 0f;
+            if (_allDown >= FailAfter) Show(false, runner);
+        }
+
+        private void Show(bool won, NetworkRunner runner)
+        {
+            _shown = true;
+            int drones = RepoDrone.All.Count(d => d != null && d.Object != null && d.Runner == runner);
+            int downed = RepoDrone.All.Count(d => d != null && d.Object != null && d.Runner == runner && d.Dead);
+            int crew = PlayerHealth.All.Count(h => h != null && h.Object != null && h.Runner == runner);
+
+            _kicker.text = won ? "HULL BN-0471   //   SALVAGE LOGGED" : "HULL BN-0471   //   CONTACT LOST";
+            _title.text = won ? "DIVE COMPLETE" : "DIVE FAILED";
+            _title.EnableInClassList("failed", !won);
+            _body.text = won
+                ? "The whole crew made extraction. Botsone Industries will never know it was gone."
+                : "The whole crew is down. The recovery drones log your gear as company property and the hull goes quiet again.";
+            _stats.text = $"CREW  {crew}      DRONES DOWNED  {downed} / {drones}";
+
+            _root.style.display = DisplayStyle.Flex;
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
+        }
+
+        private void Hide()
+        {
+            _shown = false;
+            _root.style.display = DisplayStyle.None;
+        }
+
+        /// <summary>Dev hook for scripted screenshots.</summary>
+        public static void DevShow(bool won)
+        {
+            Ensure();
+            if (_instance._root == null || PlayerController.Local == null) return;
+            _instance.Show(won, PlayerController.Local.Runner);
+        }
+
+        public static void DevHide()
+        {
+            if (_instance != null && _instance._root != null) _instance.Hide();
+        }
+    }
+}

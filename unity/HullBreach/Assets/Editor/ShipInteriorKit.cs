@@ -636,11 +636,13 @@ namespace HullBreach.Editor
                 }
 
                 Light l = AreaLight(room.transform, pos, new Vector2(2f, 0.3f), lumens, tint, shadows: true);
+                Light haze = ShipWear.LampHaze(room.transform, pos, tint, lumens * HazeScale, RoomCeiling - 0.2f, new Vector2(2f, 0.3f), 40);
                 if (i == flickerAt)
                 {
                     var flicker = l.gameObject.AddComponent<HullBreach.Gameplay.LightFlicker>();
                     var so = new SerializedObject(flicker);
                     so.FindProperty("_light").objectReferenceValue = l;
+                    so.FindProperty("_follower").objectReferenceValue = haze;
                     so.FindProperty("_baseIntensity").floatValue = lumens;
                     so.FindProperty("_flickerAmount").floatValue = lumens * 0.25f;
                     so.FindProperty("_dropoutChancePerSecond").floatValue = 0.25f;
@@ -1048,11 +1050,13 @@ namespace HullBreach.Editor
                 float warmth = (float)lr.NextDouble();
                 Color tint = warmth < 0.3f ? new Color(1f, 0.86f, 0.7f) : Color.Lerp(new Color(0.85f, 0.92f, 1f), new Color(0.96f, 0.96f, 0.94f), warmth);
                 Light l = AreaLight(corridor.transform, pos, new Vector2(0.24f, 1.3f), 650f * Mathf.Lerp(0.6f, 1.1f, (float)lr.NextDouble()), tint, shadows: false);
+                Light haze = ShipWear.LampHaze(corridor.transform, pos, tint, l.intensity * HazeScale * 1.6f, pos.y - 0.1f, new Vector2(0.24f, 1.3f), 18);
                 if (flicker)
                 {
                     var f = l.gameObject.AddComponent<HullBreach.Gameplay.LightFlicker>();
                     var so = new SerializedObject(f);
                     so.FindProperty("_light").objectReferenceValue = l;
+                    so.FindProperty("_follower").objectReferenceValue = haze;
                     so.FindProperty("_baseIntensity").floatValue = l.intensity;
                     so.FindProperty("_flickerAmount").floatValue = l.intensity * 0.45f;
                     so.ApplyModifiedPropertiesWithoutUndo();
@@ -1176,6 +1180,9 @@ namespace HullBreach.Editor
         }
 
         // ------------------------------------------------------------ lights, probes, decals
+
+        // Fog-only lumens under each lamp, as a share of the lamp's own output.
+        private const float HazeScale = 3.2f;
 
         internal static Light AreaLight(Transform parent, Vector3 worldPos, Vector2 size, float lumens, Color color, bool shadows)
         {

@@ -120,6 +120,23 @@ namespace HullBreach.Editor
                     }
                 }
 
+                if (System.Environment.GetEnvironmentVariable("HB_LIVED") == "1")
+                {
+                    // close-ups of the crew's leftovers, one per belongings item that sits on the deck
+                    int n = 0;
+                    foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    {
+                        if (t.parent == null || t.parent.name != "Belongings" || n >= 12) continue;
+                        Renderer first = t.GetComponentInChildren<Renderer>();
+                        if (first == null) continue;
+                        Bounds b = first.bounds;
+                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) b.Encapsulate(rr.bounds);
+                        // stand back toward the room centre and look down at it
+                        Vector3 toward = new Vector3(-b.center.x, 0f, Mathf.Round(b.center.z / 40f) * 40f - b.center.z).normalized;
+                        views.Add(($"lived_{n++}_{t.name}", b.center + toward * 2.2f + Vector3.up * 1.4f, b.center));
+                    }
+                }
+
                 if (System.Environment.GetEnvironmentVariable("HB_PIPES") == "1")
                 {
                     // close-ups of the pipework: the valve drops and a stretch of corridor conduit
@@ -128,9 +145,9 @@ namespace HullBreach.Editor
                     {
                         if (t.name != "ValveDrop" || n >= 3) continue;
                         Bounds b = t.GetComponentInChildren<Renderer>().bounds;
-                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) b.Encapsulate(rr.bounds);
+                        foreach (Renderer rr in t.GetComponentsInChildren<Renderer>()) if (!(rr is ParticleSystemRenderer)) b.Encapsulate(rr.bounds);
                         float side = Mathf.Sign(b.center.x);
-                        views.Add(($"pipes_valve_{n++}", new Vector3(b.center.x - side * 2.6f, 1.7f, b.center.z - 1.6f), new Vector3(b.center.x, 1.6f, b.center.z + 0.3f)));
+                        views.Add(($"pipes_valve_{n++}", new Vector3(b.center.x - side * 2.4f, 1.6f, b.center.z - 1.4f), new Vector3(b.center.x, 0.7f, b.center.z + 0.2f)));
                     }
 
                     views.Add(("pipes_corridor", new Vector3(-0.6f, 1.1f, 12f), new Vector3(1.35f, 0.5f, 17f)));

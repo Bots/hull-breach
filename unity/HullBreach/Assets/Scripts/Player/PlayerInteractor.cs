@@ -60,7 +60,7 @@ namespace HullBreach.Player
 
             UpdateTarget();
 
-            if (CurrentTarget != null && Keyboard.current != null && Keyboard.current[Key.E].wasPressedThisFrame)
+            if (CurrentTarget != null && LocalInput.GameplayActive && Keyboard.current != null && Keyboard.current[Key.E].wasPressedThisFrame)
             {
                 CurrentTarget.Interact(this);
             }
@@ -71,9 +71,11 @@ namespace HullBreach.Player
             IInteractable found = null;
 
             Ray ray = new(_eyeCamera.transform.position, _eyeCamera.transform.forward);
-            if (Physics.Raycast(ray, out RaycastHit hit, _interactRange, _interactableLayers))
+            // The scene's own physics: with several peers in one process each runner simulates its
+            // own copy of the ship, and the default physics scene has none of it.
+            if (gameObject.scene.GetPhysicsScene().Raycast(ray.origin, ray.direction, out RaycastHit hit, _interactRange, _interactableLayers))
             {
-                if (hit.collider.TryGetComponent<IInteractable>(out IInteractable candidate) && candidate.CanInteract())
+                if ((hit.collider.TryGetComponent<IInteractable>(out IInteractable candidate) || (candidate = hit.collider.GetComponentInParent<IInteractable>()) != null) && candidate.CanInteract())
                 {
                     found = candidate;
                 }

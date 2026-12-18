@@ -177,6 +177,60 @@ namespace HullBreach.Editor
             BuildTubes(go, $"{name}_Flange", rings, ShipInteriorKit.Structural, "Flanges", segs: 1, sides: 10);
             BuildTubes(go, $"{name}_Wheel", wheel, ShipInteriorKit.Paint(new Color(0.55f, 0.12f, 0.08f)), "Handwheel", segs: 24, sides: 6);
             BuildBoxes(go, $"{name}_Body", boxes);
+
+            // Most valves weep: a wet run down the wall from the gland, a glossy pool under it,
+            // and a slow drip you can watch fall.
+            if (r.NextDouble() < 0.75)
+            {
+                char wall = s > 0 ? 'E' : 'W';
+                Decal(go, $"decal_grime_damp_{r.Next(4)}", new Vector3(wallX, valveY / 2f, z + kink), Into(wall), new Vector2(0.45f, valveY + 0.1f), 0.4f, smoothness: 0.8f);
+                // rust carried down the paint from the gland
+                Decal(go, $"decal_grime_rust_{r.Next(4)}", new Vector3(wallX, valveY - 0.1f - 0.45f, z + kink), Into(wall), new Vector2(0.35f, 0.9f), 0.4f, smoothness: 0.5f);
+                float sz = Range(r, 0.9f, 1.4f);
+                Decal(go, $"decal_grime_puddle_{r.Next(2)}", new Vector3(x - s * 0.25f, 0f, z + kink), Quaternion.Euler(90f, Range(r, 0f, 360f), 0f),
+                    new Vector2(sz, sz * Range(r, 0.6f, 0.9f)), 0.3f, smoothness: 0.95f);
+                Drips(go, new Vector3(x - s * 0.02f, valveY - 0.13f, z + kink), Range(r, 0.5f, 1.1f));
+            }
+        }
+
+        /// <summary>Water drops falling from a point, one every so often.</summary>
+        private static void Drips(Transform parent, Vector3 from, float perSecond)
+        {
+            var go = new GameObject("Drips");
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(from, Quaternion.identity);
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = 0.5f;
+            main.startSpeed = 0f;
+            main.startSize = 0.012f;
+            main.gravityModifier = 1f;
+            main.maxParticles = 4;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            // a drop swells for a while, then lets go: bursts at an uneven beat, not a steady stream
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 1, 1, 0, 1f / perSecond) });
+            var shape = ps.shape;
+            shape.enabled = false;
+            // die on the deck instead of falling through it
+            var collision = ps.collision;
+            collision.enabled = true;
+            collision.type = ParticleSystemCollisionType.Planes;
+            var floor = new GameObject("DeckPlane").transform;
+            floor.SetParent(go.transform, false);
+            floor.position = new Vector3(from.x, 0.01f, from.z);
+            collision.SetPlane(0, floor);
+            collision.lifetimeLoss = 1f;
+            var rend = ps.GetComponent<ParticleSystemRenderer>();
+            rend.sharedMaterial = MoteMaterial();
+            rend.renderMode = ParticleSystemRenderMode.Stretch;
+            rend.velocityScale = 0.025f;
+            rend.lengthScale = 1f;
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rend.receiveShadows = false;
         }
 
         /// <summary>Corridor conduits: a pipe and a cable low on both walls, sagging between clips.</summary>
