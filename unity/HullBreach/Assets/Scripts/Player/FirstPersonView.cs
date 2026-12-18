@@ -62,6 +62,9 @@ namespace HullBreach.Player
             _shake = Mathf.Max(_shake, strength * Mathf.Clamp01(1f - d / 20f));
         }
 
+        /// <summary>Where the arms rig sits under the camera, given where its head is: the eye just in front of the head.</summary>
+        public static Vector3 ArmsOffset(Vector3 head) => -head + new Vector3(0f, -0.06f, 0.02f);
+
         private void Awake()
         {
             _controller = GetComponent<PlayerController>();
@@ -109,7 +112,7 @@ namespace HullBreach.Player
                 go.transform.localRotation = Quaternion.identity;
                 go.transform.localPosition = Vector3.zero;
                 Vector3 head = _arms.Head != null ? _cam.transform.InverseTransformPoint(_arms.Head.position) : new Vector3(0f, 1.65f, 0f);
-                go.transform.localPosition = -head + new Vector3(0f, -0.13f, -0.12f);
+                go.transform.localPosition = ArmsOffset(head);
             }
 
             _lastPos = transform.position;
@@ -153,8 +156,7 @@ namespace HullBreach.Player
                 _held = HeldItem.Create(id, _cam.transform, HeldItem.View.FirstPerson);
                 if (_arms != null)
                 {
-                    _arms.RightGrip = _held != null ? _held.transform : null;
-                    _arms.LeftGrip = _held != null && _held.Def.TwoHanded ? _held.GripL : null;
+                    _arms.Held = _held;
                     _arms.HandWeight = 1f;
                 }
 
@@ -257,7 +259,8 @@ namespace HullBreach.Player
             if (d.Kind == ItemKind.Gun && _ads > 0f)
             {
                 float e = Mathf.SmoothStep(0f, 1f, _ads);
-                pos = Vector3.Lerp(pos, d.AdsPos, e);
+                // the sights are that much higher off the grip on a scaled-up model
+                pos = Vector3.Lerp(pos, new Vector3(d.AdsPos.x, d.AdsPos.y * d.Scale, d.AdsPos.z), e);
                 rot = Quaternion.Slerp(rot, Quaternion.identity, e);
             }
 

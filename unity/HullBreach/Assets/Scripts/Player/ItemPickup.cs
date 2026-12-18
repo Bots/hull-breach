@@ -65,6 +65,7 @@ namespace HullBreach.Player
             // lying on its side on the deck, resting on the spot
             _model.transform.localRotation = Item == ItemId.None ? Quaternion.identity : Quaternion.Euler(0f, 0f, 90f) * Quaternion.Euler(0f, 30f, 0f);
             _model.transform.localPosition = Vector3.zero;
+            _model.transform.localScale *= Item != ItemId.None ? ItemCatalog.Get(Item).Scale : 1f;
             var b = new Bounds(transform.position, Vector3.zero);
             bool any = false;
             foreach (Renderer r in _model.GetComponentsInChildren<Renderer>())

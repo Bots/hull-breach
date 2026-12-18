@@ -204,8 +204,7 @@ namespace HullBreach.Editor
                     Transform head = crew.Head;
                     Vector3 shoulder = head.position - Vector3.up * 0.24f + Vector3.right * 0.17f;
                     held.transform.SetPositionAndRotation(shoulder + held.Def.HoldPos, Quaternion.Euler(held.Def.HoldEuler));
-                    crew.RightGrip = held.transform;
-                    crew.LeftGrip = held.Def.TwoHanded ? held.GripL : null;
+                    crew.Held = held;
                     crew.HandWeight = 1f;
                 }
 

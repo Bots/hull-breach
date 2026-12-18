@@ -120,8 +120,7 @@ namespace HullBreach.Player
                 }
 
                 _held = HeldItem.Create(id, transform, HasInputAuthority ? HeldItem.View.Shadow : HeldItem.View.World);
-                _body.RightGrip = _held != null ? _held.transform : null;
-                _body.LeftGrip = _held != null && _held.Def.TwoHanded ? _held.GripL : null;
+                _body.Held = _held;
             }
 
             _body.HandWeight = Mathf.MoveTowards(_body.HandWeight, _held != null ? 1f : 0f, dt * 4f);
@@ -131,8 +130,7 @@ namespace HullBreach.Player
             }
 
             // aim frame: from the shoulder, along the body's facing and the networked pitch
-            Transform head = _body.Head;
-            Vector3 shoulder = head != null ? head.position - transform.up * 0.24f + transform.right * 0.17f : transform.position + Vector3.up * 1.45f;
+            Vector3 shoulder = HoldOrigin(_body, transform);
             Quaternion aim = transform.rotation * Quaternion.Euler(Mathf.Clamp(_body.AimPitch, -70f, 70f), 0f, 0f);
 
             if (_weapons != null && _weapons.SwingCount != _swings)
@@ -182,6 +180,16 @@ namespace HullBreach.Player
                     ItemEffects.Sound(_held.Def.FireSound, _held.MuzzlePosition, 1f, 90f);
                 }
             }
+        }
+    
+        /// <summary>
+        /// Where a held item's HoldPos is measured from: just outside the right shoulder joint.
+        /// Taken from the bone so it fits any body's proportions.
+        /// </summary>
+        public static Vector3 HoldOrigin(CrewBody body, Transform root)
+        {
+            Transform s = body != null ? body.RightShoulder : null;
+            return s != null ? s.position + root.right * 0.04f : root.position + Vector3.up * 1.45f;
         }
     }
 }

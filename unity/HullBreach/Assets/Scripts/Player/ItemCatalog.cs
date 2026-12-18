@@ -55,6 +55,10 @@ namespace HullBreach.Player
         public Vector3 HoldPos;
         public Vector3 HoldEuler;     // tilt on top of the aim (melee weapons are carried pointing up)
         public bool TwoHanded;
+
+        // held and dropped models are drawn this much bigger than life: the crew's robot hands
+        // are chunky, and a true-size pistol disappears in them. Grips scale with it.
+        public float Scale = 1f;
     }
 
     public static class ItemCatalog
@@ -74,58 +78,58 @@ namespace HullBreach.Player
                 Id = ItemId.RelayBeacon, Name = "Relay Beacon", Kind = ItemKind.Placeable, Model = "RelayBeacon",
                 Interval = 0.5f, MagSize = 1,
                 ViewPos = new Vector3(0.17f, -0.19f, 0.44f), ViewEuler = new Vector3(0f, -15f, 0f),
-                HoldPos = new Vector3(-0.05f, -0.22f, 0.32f), TwoHanded = true,
+                HoldPos = new Vector3(-0.05f, -0.22f, 0.32f), TwoHanded = true, Scale = 1.15f,
             };
             d[(int)ItemId.Crowbar] = new ItemDef
             {
                 Id = ItemId.Crowbar, Name = "Crowbar", Kind = ItemKind.Melee, Model = "Crowbar",
                 Damage = 30f, Range = 1.9f, Interval = 0.55f, Impulse = 4f, FireSound = "swing",
-                ViewPos = new Vector3(0.21f, -0.23f, 0.4f), ViewEuler = new Vector3(-45f, -14f, 10f),
-                HoldPos = new Vector3(0.02f, -0.3f, 0.28f), HoldEuler = new Vector3(-55f, 0f, 0f),
+                ViewPos = new Vector3(0.2f, -0.17f, 0.4f), ViewEuler = new Vector3(-45f, -14f, 10f),
+                HoldPos = new Vector3(0.07f, -0.2f, 0.3f), HoldEuler = new Vector3(-55f, 0f, 0f), Scale = 1.1f,
             };
             d[(int)ItemId.Pistol] = new ItemDef
             {
                 Id = ItemId.Pistol, Name = "Service Pistol", Kind = ItemKind.Gun, Model = "Pistol",
                 Damage = 22f, Range = 60f, Interval = 0.2f, MagSize = 8, Ammo = AmmoType.Pistol, ReloadTime = 1.25f,
                 Spread = 1.2f, Recoil = 2.2f, Impulse = 3f, FireSound = "pistol_shot", ReloadSound = "reload_pistol",
-                ViewPos = new Vector3(0.17f, -0.17f, 0.4f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.098f, 0.36f),
-                HoldPos = new Vector3(-0.12f, -0.12f, 0.52f), TwoHanded = true,
+                ViewPos = new Vector3(0.16f, -0.2f, 0.54f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.098f, 0.36f),
+                HoldPos = new Vector3(-0.12f, -0.12f, 0.52f), TwoHanded = true, Scale = 1.4f,
             };
             d[(int)ItemId.Rifle] = new ItemDef
             {
                 Id = ItemId.Rifle, Name = "Bolt Rifle", Kind = ItemKind.Gun, Model = "Rifle",
                 Damage = 80f, Range = 120f, Interval = 1.1f, MagSize = 5, Ammo = AmmoType.Rifle, ReloadTime = 2.4f,
                 Spread = 0.3f, Recoil = 6f, Impulse = 9f, FireSound = "rifle_shot", ReloadSound = "reload_rifle",
-                ViewPos = new Vector3(0.16f, -0.19f, 0.28f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.155f, 0.24f),
-                HoldPos = new Vector3(-0.08f, -0.08f, 0.22f), TwoHanded = true,
+                ViewPos = new Vector3(0.14f, -0.2f, 0.2f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.155f, 0.24f),
+                HoldPos = new Vector3(-0.1f, -0.06f, 0.34f), TwoHanded = true, Scale = 1.2f,
             };
             d[(int)ItemId.Sledgehammer] = new ItemDef
             {
                 Id = ItemId.Sledgehammer, Name = "Sledgehammer", Kind = ItemKind.Melee, Model = "Sledgehammer",
                 Damage = 70f, Range = 2.1f, Interval = 1.25f, Impulse = 12f, FireSound = "swing",
-                ViewPos = new Vector3(0.22f, -0.32f, 0.44f), ViewEuler = new Vector3(-40f, -18f, 12f),
-                HoldPos = new Vector3(-0.02f, -0.42f, 0.3f), HoldEuler = new Vector3(-50f, 0f, 0f), TwoHanded = true,
+                ViewPos = new Vector3(0.24f, -0.36f, 0.45f), ViewEuler = new Vector3(-55f, -12f, 8f),
+                HoldPos = new Vector3(0f, -0.2f, 0.34f), HoldEuler = new Vector3(-45f, 0f, 40f), TwoHanded = true, Scale = 1.1f,
             };
             d[(int)ItemId.Cutter] = new ItemDef
             {
                 Id = ItemId.Cutter, Name = "Cutting Torch", Kind = ItemKind.Cutter, Model = "Cutter",
                 Damage = 45f, Range = 2.4f, Interval = 0.1f, Impulse = 0f, FireSound = "torch_loop",
-                ViewPos = new Vector3(0.2f, -0.2f, 0.36f), ViewEuler = new Vector3(0f, -6f, 0f),
-                HoldPos = new Vector3(-0.04f, -0.18f, 0.4f),
+                ViewPos = new Vector3(0.2f, -0.15f, 0.42f), ViewEuler = new Vector3(0f, -6f, 0f),
+                HoldPos = new Vector3(-0.04f, -0.18f, 0.4f), Scale = 1.15f,
             };
             d[(int)ItemId.Flashlight] = new ItemDef
             {
                 Id = ItemId.Flashlight, Name = "Flashlight", Kind = ItemKind.Light, Model = "Flashlight",
                 Interval = 0.25f, FireSound = "flashlight_click",
-                ViewPos = new Vector3(0.19f, -0.16f, 0.42f), ViewEuler = Vector3.zero,
-                HoldPos = new Vector3(0f, -0.15f, 0.45f),
+                ViewPos = new Vector3(0.21f, -0.14f, 0.48f), ViewEuler = new Vector3(0f, -8f, 0f),
+                HoldPos = new Vector3(0.04f, -0.3f, 0.32f), Scale = 1.2f,
             };
             d[(int)ItemId.Charge] = new ItemDef
             {
                 Id = ItemId.Charge, Name = "Breaching Charge", Kind = ItemKind.Throwable, Model = "Charge",
                 Damage = 120f, Range = 6f, Interval = 0.9f, MagSize = 3, Impulse = 20f, FireSound = "pin_pull",
-                ViewPos = new Vector3(0.19f, -0.19f, 0.38f), ViewEuler = new Vector3(-60f, -10f, 15f),
-                HoldPos = new Vector3(0.02f, -0.25f, 0.3f), HoldEuler = new Vector3(-60f, 0f, 0f),
+                ViewPos = new Vector3(0.19f, -0.14f, 0.4f), ViewEuler = new Vector3(-60f, -10f, 15f),
+                HoldPos = new Vector3(0.02f, -0.25f, 0.3f), HoldEuler = new Vector3(-60f, 0f, 0f), Scale = 1.2f,
             };
             return d;
         }

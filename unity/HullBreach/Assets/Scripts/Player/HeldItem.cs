@@ -36,6 +36,7 @@ namespace HullBreach.Player
             }
 
             GameObject go = Instantiate(prefab, parent);
+            go.transform.localScale *= def.Scale;
             if (!go.TryGetComponent(out HeldItem h)) h = go.AddComponent<HeldItem>();
             h.Setup(def, view);
             return h;
