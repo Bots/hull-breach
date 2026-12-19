@@ -16,7 +16,7 @@ namespace HullBreach.UI
     /// </summary>
     public class MainMenuView : MonoBehaviour
     {
-        public enum State { Main, Join, Connecting, Room, Settings, Credits }
+        public enum State { Main, Join, Connecting, Room, Settings, Credits, Skills }
 
         public static MainMenuView Instance { get; private set; }
 
@@ -31,6 +31,9 @@ namespace HullBreach.UI
         private VisualElement _column, _main, _join, _connecting, _room, _card;
         private SettingsPanel _settings;
         private CreditsPanel _credits;
+        private SkillTreePanel _skills;
+        private Label _skillsSub;
+        private State _skillsReturn = State.Main;
         private TextField _codeField;
         private Label _joinError, _connectingText, _statusText, _roomCode, _roomHint, _copyHint;
         private Button _readyBtn, _startBtn;
@@ -96,14 +99,19 @@ namespace HullBreach.UI
             column.Add(_main);
             _main.Add(Item("01", "CREATE CREW", "Host a salvage run. Up to four of you.", CreateRoom));
             _main.Add(Item("02", "JOIN CREW", "Got a five letter crew code? Punch it in.", () => Show(State.Join)));
-            _main.Add(Item("03", "SETTINGS", null, () => Show(State.Settings), small: true));
-            _main.Add(Item("04", "CREDITS", null, () => Show(State.Credits), small: true));
-            _main.Add(Item("05", "QUIT", "Leave the hull to rot.", Quit, small: true));
+            VisualElement skillsItem = Item("03", "SKILL TREE", "", () => OpenSkills(State.Main));
+            _skillsSub = skillsItem.Q<Label>(className: "menu-sub");
+            _main.Add(skillsItem);
+            _main.Add(Item("04", "SETTINGS", null, () => Show(State.Settings), small: true));
+            _main.Add(Item("05", "CREDITS", null, () => Show(State.Credits), small: true));
+            _main.Add(Item("06", "QUIT", "Leave the hull to rot.", Quit, small: true));
 
             _settings = new SettingsPanel(() => Show(State.Main));
             column.Add(_settings.Root);
             _credits = new CreditsPanel(() => Show(State.Main));
             column.Add(_credits.Root);
+            _skills = new SkillTreePanel(() => Show(_skillsReturn));
+            column.Add(_skills.Root);
 
             // join
             _join = UiAssets.Box();
@@ -191,6 +199,7 @@ namespace HullBreach.UI
             _startBtn = Btn("START DIVE", StartDive, "primary");
             roomRow.Add(_readyBtn);
             roomRow.Add(_startBtn);
+            roomRow.Add(Btn("SKILL TREE", () => OpenSkills(State.Room)));
             _room.Add(roomRow);
             _roomHint = UiAssets.Text("", "caption", "hint", "reveal");
             _room.Add(_roomHint);
@@ -272,6 +281,12 @@ namespace HullBreach.UI
 
         // ---------------------------------------------------------------- state
 
+        private void OpenSkills(State from)
+        {
+            _skillsReturn = from;
+            Show(State.Skills);
+        }
+
         public void Show(State s)
         {
             Current = s;
@@ -281,14 +296,28 @@ namespace HullBreach.UI
             Set(_room, s == State.Room);
             Set(_settings.Root, s == State.Settings);
             Set(_credits.Root, s == State.Credits);
-            Set(_card, s != State.Connecting && s != State.Settings && s != State.Credits);
+            Set(_skills.Root, s == State.Skills);
+            Set(_card, s is not (State.Connecting or State.Settings or State.Credits or State.Skills));
             _column.EnableInClassList("compact", s == State.Room);
-            _column.EnableInClassList("wide", s is State.Settings or State.Credits);
+            _column.EnableInClassList("wide", s is State.Settings or State.Credits or State.Skills);
             if (s == State.Join)
             {
                 _joinError.text = _lastError ?? "";
                 _lastError = null;
                 _codeField.schedule.Execute(() => _codeField.Focus()).StartingIn(50);
+            }
+
+            if (s == State.Skills)
+            {
+                _skills.Rebuild();
+            }
+
+            if (s == State.Main && _skillsSub != null)
+            {
+                var save = HullBreach.SkillTree.SaveData.Current;
+                _skillsSub.text = save.DivesCompleted == 0
+                    ? "Dives pay salvage. Spend it on your headset and visor."
+                    : $"{save.Salvage} salvage banked. Spend it on your headset and visor.";
             }
 
             if (s == State.Main && _lastError != null)
@@ -297,7 +326,7 @@ namespace HullBreach.UI
                 _lastError = null;
             }
 
-            Reveal(s switch { State.Main => _main, State.Join => _join, State.Room => _room, State.Settings => _settings.Root, State.Credits => _credits.Root, _ => _connecting });
+            Reveal(s switch { State.Main => _main, State.Join => _join, State.Room => _room, State.Settings => _settings.Root, State.Credits => _credits.Root, State.Skills => _skills.Root, _ => _connecting });
         }
 
         private static void Set(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
@@ -389,13 +418,15 @@ namespace HullBreach.UI
         private void Update()
         {
             _backdrop?.Tick(Time.unscaledDeltaTime);
+            _skills?.Tick();
             if (_room == null)
             {
                 return;
             }
 
             bool inRoom = _connector != null && !string.IsNullOrEmpty(_connector.CurrentRoomCode);
-            if (inRoom && Current != State.Room)
+            // in a crew you can step into the skill tree; anywhere else snaps back to the room
+            if (inRoom && Current is not (State.Room or State.Skills))
             {
                 Show(State.Room);
             }

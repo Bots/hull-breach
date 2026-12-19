@@ -9,7 +9,8 @@ namespace HullBreach.UI
     /// (with a reload bar), suit integrity (health), the downed screen and revive progress, and an
     /// optional FPS counter. Taking hits flashes a red vignette and low health greys the picture
     /// and starts a heartbeat, both through a post-processing volume of its own. Made for the
-    /// local player by FirstPersonView.
+    /// local player by FirstPersonView. The skill tree's abilities and scans are drawn by
+    /// <see cref="SkillHud"/> into the same overlay.
     /// </summary>
     public class Hud : MonoBehaviour
     {
@@ -26,6 +27,9 @@ namespace HullBreach.UI
         private readonly VisualElement[] _ticks = new VisualElement[4];
         private Label _mag, _reserve, _itemName, _fps;
         private PlayerHealth _health;
+        private PlayerSkills _skills;
+        private SkillHud _skillHud;
+        private Camera _cam;
         private VisualElement _healthBox, _healthFill, _healthLag, _hitMarker, _downed, _reviveBar, _reviveFill;
         private Label _healthNum;
         private float _hitShow, _hurt, _lag = 1f;
@@ -47,6 +51,7 @@ namespace HullBreach.UI
             hud._controller = player.GetComponent<PlayerController>();
             hud._interactor = player.GetComponent<PlayerInteractor>();
             hud._health = player.GetComponent<PlayerHealth>();
+            hud._skills = player.GetComponent<PlayerSkills>();
             return hud;
         }
 
@@ -139,6 +144,11 @@ namespace HullBreach.UI
             _reviveFill = UiAssets.Box("revive-fill");
             _reviveBar.Add(_reviveFill);
             _root.Add(_reviveBar);
+
+            if (_skills != null)
+            {
+                _skillHud = new SkillHud(_root, _skills);
+            }
 
             PlayerWeapons.HitConfirmed += OnHitConfirmed;
             PlayerHealth.LocalHit += OnHurt;
@@ -296,7 +306,7 @@ namespace HullBreach.UI
             }
 
             bool alive = _inv != null && _inv.Object != null && _inv.Object.IsValid;
-            _root.style.display = alive && !PauseMenu.IsOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            _root.style.display = alive && !PauseMenu.IsOpen && !EndScreen.IsOpen ? DisplayStyle.Flex : DisplayStyle.None;
             if (!alive)
             {
                 return;
@@ -328,6 +338,15 @@ namespace HullBreach.UI
             _reloadFill.style.width = Length.Percent(reload * 100f);
 
             UpdateHealth(dt);
+            if (_skillHud != null)
+            {
+                if (_cam == null && _controller != null && _controller.CameraPivot != null)
+                {
+                    _cam = _controller.CameraPivot.GetComponentInChildren<Camera>(true);
+                }
+
+                _skillHud.Tick(_cam != null ? _cam : Camera.main, false);
+            }
             if (_health != null && _health.Downed)
             {
                 _cross.style.opacity = 0f;

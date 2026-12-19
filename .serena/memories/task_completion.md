@@ -43,9 +43,13 @@ ConfluxVentsPuzzle's established pattern (the core library and the
 Unity wrapper have diverged in practice; don't assume one calls the
 other). Phase 4.6's human/friend-group playtest checkpoint is still
 open -- MvpLoopSmokeTestRunner proves completable/failable/wired, not
-"is this actually fun." Phase 5 (Threat AI) and Phase 6 (skill tree)
-have not been started -- no ThreatAI.cs, PlayerHealth.cs, SkillNode.so,
-or SkillTreeUI.cs exist yet. Phase 2 sub-items 2.1/2.2 (paper layout
+"is this actually fun." Phase 5 (Threat AI) is built as the repo drones
+(RepoDrone.cs, PlayerHealth.cs). Phase 6 (skill tree, MVP slice) is built:
+Scripts/SkillTree/, PlayerSkills.cs, UI/SkillHud.cs, UI/SkillTreePanel.cs,
+SkillTreeScaffolder.cs (re-run after changing node specs). Regression:
+SkillTreeVerifier.Verify (no Play Mode) and MvpLoopSmokeTestRunner (seeds a
+throwaway save via SaveData.PathOverride and checks skills + payout). Tests
+must never write the real save: use SaveData.PathOverride. Phase 2 sub-items 2.1/2.2 (paper layout
 design, real ProBuilder greybox) are still explicitly left to the
 user, same division of labor as before.
 

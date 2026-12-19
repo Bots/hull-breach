@@ -437,6 +437,64 @@ def threat():
     write_ogg(heartbeat(), "../Resources/Sfx/heartbeat.ogg")
 
 
+# --- Skill tree (Phase 6) -------------------------------------------------
+# Tonal only (no shared rng), so these come out identical however they're run.
+
+def skill_ghost_call():
+    """One-shot: a radio squelch snapping open, then a clean carrier tone. Everyone hears it."""
+    s = 0.7
+    t = t_axis(s)
+    srng = np.random.default_rng(6401)
+    burst = srng.uniform(-1, 1, len(t)) * decay(t, 0.03)
+    burst = np.convolve(burst, np.ones(6) / 6, mode="same")  # take the fizz off the top
+    chirp_f = 900 + 1400 * np.minimum(t / 0.08, 1)
+    chirp = np.sin(2 * np.pi * np.cumsum(chirp_f) / RATE) * (t < 0.12) * np.minimum(1, t / 0.005)
+    carrier = (0.6 * np.sin(2 * np.pi * 1760 * t) + 0.25 * np.sin(2 * np.pi * 2640 * t)) * (t >= 0.12) * decay(np.maximum(t - 0.12, 0), 0.25)
+    return normalize(0.5 * burst + 0.6 * chirp + 0.7 * carrier, -4.0)
+
+
+def skill_scan_ping():
+    """One-shot: a sonar ping with a long metallic tail, like it went out through the hull."""
+    s = 2.2
+    t = t_axis(s)
+    ping = sum(a * np.sin(2 * np.pi * f * t) * decay(t, d)
+               for f, a, d in ((1318, 1.0, 0.5), (1975, 0.35, 0.3), (2637, 0.2, 0.15), (659, 0.3, 0.7)))
+    echo_t = np.maximum(t - 0.45, 0)
+    echo = 0.35 * np.sin(2 * np.pi * 1318 * echo_t) * decay(echo_t, 0.4) * (t >= 0.45)
+    return normalize((ping + echo) * np.minimum(1, t / 0.003), -4.0)
+
+
+def skill_wall_sight():
+    """One-shot: a rising electronic sweep, the visor spinning up."""
+    s = 0.9
+    t = t_axis(s)
+    f = 220 * 2 ** (3 * t / s)
+    sweep = np.sin(2 * np.pi * np.cumsum(f) / RATE)
+    sweep += 0.4 * np.sin(2 * np.pi * np.cumsum(f * 1.5) / RATE)
+    env = np.minimum(1, t / 0.05) * np.clip((s - t) / 0.25, 0, 1)
+    shimmer = 1 + 0.3 * np.sin(2 * np.pi * 24 * t)
+    return normalize(sweep * env * shimmer, -6.0)
+
+
+def skill_unlock():
+    """One-shot UI: two quick rising notes and a soft click."""
+    s = 0.6
+    t = t_axis(s)
+    out = np.zeros_like(t)
+    for start, f in ((0.0, 880), (0.09, 1318)):
+        tt = np.maximum(t - start, 0)
+        out += (t >= start) * (np.sin(2 * np.pi * f * tt) + 0.3 * np.sin(2 * np.pi * 2 * f * tt)) * decay(tt, 0.16) * np.minimum(1, tt / 0.003)
+    click = np.sin(2 * np.pi * 3000 * t) * decay(t, 0.004)
+    return normalize(out + 0.3 * click, -6.0)
+
+
+def write_skills():
+    write_ogg(skill_ghost_call(), "SFX/skill_ghost_call.ogg")
+    write_ogg(skill_scan_ping(), "SFX/skill_scan_ping.ogg")
+    write_ogg(skill_wall_sight(), "SFX/skill_wall_sight.ogg")
+    write_ogg(skill_unlock(), "../Resources/SkillTree/skill_unlock.ogg")
+
+
 
 if __name__ == "__main__":
     import sys
@@ -445,6 +503,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--threat" in sys.argv:
         threat()
+        sys.exit(0)
+    if "--skills" in sys.argv:
+        write_skills()
         sys.exit(0)
     write_ogg(vent_hiss(), "Ambient/amb_vent_hiss.ogg")
     write_ogg(server_hum(), "Ambient/amb_server_hum.ogg")
@@ -456,3 +517,4 @@ if __name__ == "__main__":
         write_ogg(metal_footstep(v), f"SFX/footstep_metal_{v:02d}.ogg")
     weapons()  # after the older sounds, so the shared seed leaves them unchanged
     threat()
+    write_skills()

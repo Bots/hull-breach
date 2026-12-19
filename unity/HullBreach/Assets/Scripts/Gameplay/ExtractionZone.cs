@@ -99,7 +99,47 @@ namespace HullBreach.Gameplay
             if (_holdTimer >= _holdSeconds)
             {
                 DiveComplete = true;
+                PayOut();
             }
+        }
+
+        /// <summary>Phase 6.6: what this dive paid, for the end screen.</summary>
+        public int PuzzlesSolved { get; private set; }
+        public int PuzzleCount { get; private set; }
+        public int SalvageEarned { get; private set; }
+        public bool PaidOut { get; private set; }
+
+        private void PayOut()
+        {
+            // Every client runs this zone locally, so every player gets paid into their own save.
+            // Counted from the puzzles' replicated state, so all clients agree on the number.
+            PuzzleCount = 0;
+            PuzzlesSolved = 0;
+            foreach (MonoBehaviour b in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            {
+                if (b is IPuzzleRoom room && b.gameObject.scene == gameObject.scene)
+                {
+                    PuzzleCount++;
+                    if (room.State == PuzzleState.Solved)
+                    {
+                        PuzzlesSolved++;
+                    }
+                }
+            }
+
+            SalvageEarned = HullBreach.SkillTree.SalvageAward.Grant(PuzzlesSolved, PuzzleCount);
+            PaidOut = true;
+            Debug.Log($"[ExtractionZone] Dive complete: {PuzzlesSolved}/{PuzzleCount} puzzles, +{SalvageEarned} salvage " +
+                $"(total {HullBreach.SkillTree.SaveData.Current.Salvage}, saved to {HullBreach.SkillTree.SaveData.FilePath}).");
+        }
+
+        /// <summary>Dev screenshot hook: the end screen's numbers without paying anything.</summary>
+        public void DebugSetPayout(int solved, int count, int earned)
+        {
+            PuzzlesSolved = solved;
+            PuzzleCount = count;
+            SalvageEarned = earned;
+            PaidOut = true;
         }
     }
 }

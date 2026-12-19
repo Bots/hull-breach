@@ -37,9 +37,21 @@ namespace HullBreach.UI
             }
         }
 
+        /// <summary>A throwaway save part way up the tree, so the skill tree shot has every card state in it.</summary>
+        private void SeedSave()
+        {
+            string path = Path.Combine(_dir, "shot_save.json");
+            var seed = new HullBreach.SkillTree.SaveData { Salvage = 120, LifetimeSalvage = 320, DivesCompleted = 2 };
+            seed.Unlocked.AddRange(new[] { "sig_carrier", "scan_ping" });
+            File.WriteAllText(path, JsonUtility.ToJson(seed));
+            HullBreach.SkillTree.SaveData.PathOverride = path;
+            HullBreach.SkillTree.SaveData.Reload();
+        }
+
         private IEnumerator Start()
         {
             Directory.CreateDirectory(_dir);
+            SeedSave();
             Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
             if (_joinFile != null)
             {
@@ -60,6 +72,10 @@ namespace HullBreach.UI
             menu.Show(MainMenuView.State.Credits);
             yield return new WaitForSecondsRealtime(1.4f);
             yield return Shot("02b_credits");
+
+            menu.Show(MainMenuView.State.Skills);
+            yield return new WaitForSecondsRealtime(1.4f);
+            yield return Shot("02c_skill_tree");
 
             menu.Show(MainMenuView.State.Join);
             yield return new WaitForSecondsRealtime(0.3f);

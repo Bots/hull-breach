@@ -32,6 +32,10 @@ namespace HullBreach.Editor
     /// gate), airlock4 (Dead Man's Switch gate)] in that exact order,
     /// regardless of spawn/instantiation order.
     ///
+    /// Phase 6 rides along: the run uses a seeded throwaway save, checks the
+    /// unlocked skills show up in the dive (extra beacon, ping, ghost call),
+    /// and checks extraction pays the right salvage into the save file.
+    ///
     /// What this does NOT prove: that comms degradation is audible,
     /// that the puzzle/layout is actually fun, or that a player can
     /// physically walk the corridors without getting stuck -- those
@@ -49,6 +53,8 @@ namespace HullBreach.Editor
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
 
+            SeedSave();
+
             EditorSceneManager.OpenScene("Assets/Scenes/Lobby.unity");
             EditorApplication.isPlaying = true;
             EditorApplication.update += Tick;
@@ -59,6 +65,7 @@ namespace HullBreach.Editor
             WaitForConnector,
             WaitForLobby,
             WaitForDive,
+            CheckSkills,
             OpenAirlock1,
             SolveConfluxVents,
             WaitForAirlock2,
@@ -78,6 +85,27 @@ namespace HullBreach.Editor
         private static bool _readyIssued;
         private static bool _diveIssued;
         private static bool _confluxPullsIssued;
+        private static float _skillsCheckStarted;
+        private static bool _skillsUsed;
+        private static int _beacons;
+        private static bool _pingOk;
+        private static bool _ghostOk;
+        private static bool _sightRefused;
+
+        /// <summary>
+        /// Points the save at a throwaway file holding 5 salvage and some Signal/Scan
+        /// unlocks, so the run checks skill effects and the payout without touching a
+        /// real save. Domain reload is off, so the override carries into Play Mode.
+        /// </summary>
+        private static void SeedSave()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "hb_mvploop_save.json");
+            var seed = new HullBreach.SkillTree.SaveData { Salvage = 5 };
+            seed.Unlocked.AddRange(new[] { "sig_carrier", "sig_ghost_call", "sig_shielding", "sig_beacon_rack", "scan_ping" });
+            System.IO.File.WriteAllText(path, JsonUtility.ToJson(seed));
+            HullBreach.SkillTree.SaveData.PathOverride = path;
+            HullBreach.SkillTree.SaveData.Reload();
+        }
         private static bool _cipherSubmitIssued;
         private static bool _dmsOccupyIssued;
         private static bool _dmsReleaseIssued;
@@ -128,7 +156,47 @@ namespace HullBreach.Editor
                         int playerCount = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None).Length;
                         if (playerCount >= 1)
                         {
+                            _step = Step.CheckSkills;
+                            _skillsCheckStarted = _elapsed;
+                        }
+                    }
+                    break;
+
+                case Step.CheckSkills:
+                    {
+                        // Phase 6: the seeded save's unlocks show up in the dive.
+                        PlayerSkills skills = PlayerSkills.Local;
+                        Inventory inventory = skills != null ? skills.GetComponent<Inventory>() : null;
+                        if (skills == null || inventory == null || !inventory.Object.IsValid)
+                        {
+                            break;
+                        }
+                        if (!_skillsUsed)
+                        {
+                            _skillsUsed = true;
+                            _beacons = 0;
+                            for (int i = 0; i < Inventory.SlotCount; i++)
+                            {
+                                if (inventory.Slots[i] == ItemId.RelayBeacon) _beacons++;
+                            }
+                            _pingOk = skills.TryPing() && skills.DebugPingVisible && !skills.TryPing(); // second press is on cooldown
+                            _ghostOk = skills.TryGhostCall() && !skills.TryGhostCall(); // once per dive
+                            _sightRefused = !skills.TryWallSight(); // not unlocked in the seeded save
+                        }
+                        if (skills.GhostCallActive)
+                        {
+                            if (_beacons != 2 || !_pingOk || !_ghostOk || !_sightRefused)
+                            {
+                                Finish(false, $"Skill effects wrong in the dive: beacons={_beacons} (want 2), ping={_pingOk}, ghost={_ghostOk}, wallSightRefused={_sightRefused}.");
+                                return;
+                            }
+                            Debug.Log("[MVP LOOP SMOKE TEST] skills ok: 2 beacons (Beacon Rack), ping marks + cooldown, ghost call open on the network, wall sight refused when not owned.");
                             _step = Step.OpenAirlock1;
+                        }
+                        else if (_elapsed - _skillsCheckStarted > 10f)
+                        {
+                            Finish(false, $"Ghost call never went active on the network (beacons={_beacons}, ping={_pingOk}, ghost={_ghostOk}).");
+                            return;
                         }
                     }
                     break;
@@ -286,9 +354,17 @@ namespace HullBreach.Editor
                         ExtractionZone zone = Object.FindAnyObjectByType<ExtractionZone>();
                         if (zone != null && zone.DiveComplete)
                         {
+                            // Phase 6.6: 3/3 solved pays 160 on top of the seeded 5, and it's on disk.
+                            HullBreach.SkillTree.SaveData.Reload();
+                            int onDisk = HullBreach.SkillTree.SaveData.Current.Salvage;
+                            if (zone.SalvageEarned != 160 || zone.PuzzlesSolved != 3 || onDisk != 165)
+                            {
+                                Finish(false, $"Dive completed but payout is wrong: earned={zone.SalvageEarned} solved={zone.PuzzlesSolved}/{zone.PuzzleCount} saved={onDisk} (want 160, 3/3, 165).");
+                                return;
+                            }
                             Finish(true, "Full MVP loop completed: lobby -> dive -> airlock opened -> " +
                                 "Conflux Vents solved -> Cipher Lock solved -> Dead Man's Switch solved -> " +
-                                $"extraction reached, after {_elapsed:F1}s.");
+                                $"extraction reached, paid {zone.SalvageEarned} salvage (saved {onDisk}), after {_elapsed:F1}s.");
                             return;
                         }
                     }

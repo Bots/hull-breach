@@ -25,6 +25,7 @@ GameObject:
   - component: {fileID: 1785010444230528499}
   - component: {fileID: 2252759063244702319}
   - component: {fileID: 3017248252272878727}
+  - component: {fileID: 1685399782904560031}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -156,6 +157,7 @@ MonoBehaviour:
   - {fileID: 1785010444230528499}
   - {fileID: 2252759063244702319}
   - {fileID: 3017248252272878727}
+  - {fileID: 1685399782904560031}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &4865641444644479195
 MonoBehaviour:
@@ -390,6 +392,21 @@ MonoBehaviour:
   _HitCount: 0
   _HitFrom: {x: 0, y: 0, z: 0}
   _Revives: 0
+--- !u!114 &1685399782904560031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1143581898512384460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bdfad5c28daeb2568a16c6d6705e4f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _ghostCallClip: {fileID: 8300000, guid: 7692e50f9edba54d18fcbe6f20fb7320, type: 3}
+  _pingClip: {fileID: 8300000, guid: 23bb3230a4bf7920e9ba8aaa6aed8d51, type: 3}
+  _wallSightClip: {fileID: 8300000, guid: 40d0c3b028aecc6be9551d95c2d9f2a8, type: 3}
 --- !u!1 &6170365474635718433
 GameObject:
   m_ObjectHideFlags: 0

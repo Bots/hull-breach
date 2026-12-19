@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d242496df7fce54deaca333c0a3e17af, type: 3}
+  m_Name: SkillTreeCatalog
+  m_EditorClassIdentifier: 
+  Nodes:
+  - {fileID: 11400000, guid: 583c1bcc9f07e4014843e7614eabab4e, type: 2}
+  - {fileID: 11400000, guid: f8c758e904b6c83eb940a2b38b3e737c, type: 2}
+  - {fileID: 11400000, guid: 370803fde3e91d9a2b87389c5d798e71, type: 2}
+  - {fileID: 11400000, guid: da8af41d4a91f5e78b5ba83c297da336, type: 2}
+  - {fileID: 11400000, guid: 393b3e853f240a73fbd0b6883f94d033, type: 2}
+  - {fileID: 11400000, guid: a3d149a08d9cf04798e195d63498472e, type: 2}
+  - {fileID: 11400000, guid: db6a10d250e16ca65aef964026e48690, type: 2}

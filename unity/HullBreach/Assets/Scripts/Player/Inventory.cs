@@ -44,6 +44,14 @@ namespace HullBreach.Player
                 Put(1, ItemId.Pistol, (byte)ItemCatalog.Get(ItemId.Pistol).MagSize);
                 Put(2, ItemId.Flashlight, 1);
                 Put(3, ItemId.RelayBeacon, 1);
+                // Beacon Rack (skill tree) boards you with extra beacons. Beacons don't stack, so
+                // they take the next free slots. Read from the owner's own save, which works
+                // because in Shared mode the owner is the state authority of its own avatar.
+                int extra = Mathf.Clamp(HullBreach.SkillTree.SkillEffects.ExtraBeacons, 0, SlotCount - 4);
+                for (int i = 0; i < extra; i++)
+                {
+                    Put(4 + i, ItemId.RelayBeacon, 1);
+                }
                 PistolReserve = ItemCatalog.StartingPistolAmmo;
                 RifleReserve = ItemCatalog.StartingRifleAmmo;
                 Selected = 0;

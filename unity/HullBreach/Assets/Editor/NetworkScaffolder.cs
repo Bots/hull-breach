@@ -141,6 +141,7 @@ namespace HullBreach.Editor
             root.AddComponent<PlayerAvatar>();
             root.AddComponent<FirstPersonView>();
             root.AddComponent<VoiceNetworkObject>();
+            SkillTreeScaffolder.ConfigurePlayerSkills(root.AddComponent<PlayerSkills>()); // skill tree: ghost call, scans
 
             // Footsteps: four generated metal-deck variants (tools/generate_audio.py).
             PlayerFootsteps footsteps = root.AddComponent<PlayerFootsteps>();

@@ -12,7 +12,8 @@ namespace HullBreach.UI
     /// How a dive ends: everyone made it to extraction, or the whole crew is down. Watches both
     /// from the networked state every peer already has (ExtractionZone, each player's
     /// PlayerHealth), so it needs no network object of its own. Replaces ExtractionZone's old
-    /// OnGUI box. Shows what the run cost and offers the way back to the main menu.
+    /// OnGUI box. Shows what the run cost, what it paid in salvage for the skill tree, and offers
+    /// the way back to the main menu.
     /// </summary>
     public class EndScreen : MonoBehaviour
     {
@@ -24,6 +25,7 @@ namespace HullBreach.UI
         private UIDocument _doc;
         private VisualElement _root;
         private Label _kicker, _title, _body, _stats;
+        private VisualElement _ledger;
         private bool _shown;
         private float _allDown, _check;
 
@@ -53,6 +55,8 @@ namespace HullBreach.UI
             column.Add(_title);
             column.Add(_body);
             column.Add(_stats);
+            _ledger = UiAssets.Box("end-ledger");
+            column.Add(_ledger);
             var row = UiAssets.Box("btn-row");
             row.Add(MainMenuView.Btn("RETURN TO MENU", PauseMenu.LeaveToMenu, "primary"));
             column.Add(row);
@@ -101,10 +105,39 @@ namespace HullBreach.UI
                 ? "The whole crew made extraction. Botsone Industries will never know it was gone."
                 : "The whole crew is down. The recovery drones log your gear as company property and the hull goes quiet again.";
             _stats.text = $"CREW  {crew}      DRONES DOWNED  {downed} / {drones}";
+            FillLedger(won ? FindAnyObjectByType<ExtractionZone>() : null);
 
             _root.style.display = DisplayStyle.Flex;
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;
+        }
+
+        private void FillLedger(ExtractionZone zone)
+        {
+            _ledger.Clear();
+            if (zone == null || !zone.PaidOut)
+            {
+                _ledger.style.display = DisplayStyle.None;
+                return;
+            }
+
+            _ledger.style.display = DisplayStyle.Flex;
+            void Row(string label, string value, params string[] classes)
+            {
+                var row = UiAssets.Box("ledger-row");
+                foreach (string c in classes) row.AddToClassList(c);
+                row.Add(UiAssets.Text(label, "ledger-label"));
+                row.Add(UiAssets.Text(value, "ledger-value", "mono"));
+                _ledger.Add(row);
+            }
+
+            bool sweep = zone.PuzzleCount > 0 && zone.PuzzlesSolved >= zone.PuzzleCount;
+            Row("EXTRACTION FEE", HullBreach.SkillTree.SalvageAward.Base.ToString());
+            Row($"PUZZLES SOLVED  {zone.PuzzlesSolved} / {zone.PuzzleCount}", (HullBreach.SkillTree.SalvageAward.PerPuzzle * zone.PuzzlesSolved).ToString());
+            if (sweep) Row("CLEAN SWEEP", HullBreach.SkillTree.SalvageAward.AllSolvedBonus.ToString());
+            Row("SALVAGE EARNED", "+" + zone.SalvageEarned, "total");
+            Row("CREW SALVAGE NOW", HullBreach.SkillTree.SaveData.Current.Salvage.ToString(), "bank");
+            _ledger.Add(UiAssets.Text("Spend it on the skill tree from the main menu.", "caption", "ledger-hint"));
         }
 
         private void Hide()
