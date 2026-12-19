@@ -25,6 +25,7 @@ namespace HullBreach.Comms
     public class VoiceClarityDriver : MonoBehaviour
     {
         private VoiceDistortionFilter _filter;
+        private PlayerSkills _speakerSkills;
 
         // MVP_PLAN Phase 8.4: lets DiveHud show a single "comms are bad
         // right now" icon without re-deriving distance/zone math itself
@@ -52,6 +53,7 @@ namespace HullBreach.Comms
         private void Awake()
         {
             _filter = GetComponent<VoiceDistortionFilter>();
+            _speakerSkills = GetComponentInParent<PlayerSkills>();
         }
 
         private void OnEnable()
@@ -78,7 +80,18 @@ namespace HullBreach.Comms
             Vector3 listenerPos = PlayerController.Local.transform.position;
             Vector3 speakerPos = transform.position;
 
-            _filter.Clarity = ClarityCalculator.GetClarity(speakerPos, listenerPos, PlayerController.Local.gameObject);
+            // Phase 6.4: the speaker's ghost call punches through everything.
+            // Otherwise the LISTENER's own Signal nodes stretch the range and
+            // soften interference -- it's their headset doing the hearing.
+            if (_speakerSkills != null && _speakerSkills.GhostCallActive)
+            {
+                _filter.Clarity = 1f;
+                return;
+            }
+
+            GameObject listener = PlayerController.Local.gameObject;
+            _filter.Clarity = HullBreach.SkillTree.SkillEffects.ListenerClarity(speakerPos, listenerPos,
+                InterferenceZone.ActiveZoneCountFor(listener), ClarityOverrideZone.IsOverridden(listener));
         }
     }
 }

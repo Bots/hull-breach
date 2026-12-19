@@ -233,6 +233,20 @@ namespace HullBreach.UI
             yield return Wait(1.5f);
             yield return shot("35_drone_calm");
 
+            // the skill tree on the visor: own the scans (in memory only, MenuShots' throwaway save
+            // stays as it is on disk), fire ping and wall sight, shoot the brackets and the strip
+            var save = HullBreach.SkillTree.SaveData.Current;
+            foreach (string id in new[] { "sig_ghost_call", "scan_pattern", "scan_wall_sight" })
+            {
+                if (!save.IsUnlocked(id)) save.Unlocked.Add(id);
+            }
+
+            var skills = me.GetComponent<PlayerSkills>();
+            bool pinged = skills != null && skills.TryPing() && skills.TryWallSight();
+            Debug.Log($"[DiveShots] skills: ping and wall sight fired {pinged}");
+            yield return Wait(0.5f);
+            yield return shot("35b_skill_scan");
+
             drone.DevPlace(far, eye, DroneState.Chase, 1f);
             yield return Wait(0.8f);
             yield return shot("36_drone_spotted");
@@ -296,6 +310,7 @@ namespace HullBreach.UI
             EndScreen.DevShow(false);
             yield return Wait(0.8f);
             yield return shot("45_dive_failed");
+            UnityEngine.Object.FindAnyObjectByType<HullBreach.Gameplay.ExtractionZone>()?.DebugSetPayout(3, 3, 160);
             EndScreen.DevShow(true);
             yield return Wait(0.5f);
             yield return shot("46_dive_complete");

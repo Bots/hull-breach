@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6dc2cc649b1f54d299bc021144c0911f, type: 3}
+  m_Name: sig_beacon_rack
+  m_EditorClassIdentifier: 
+  Id: sig_beacon_rack
+  DisplayName: Beacon Rack
+  Description: Board with a second relay beacon.
+  Branch: 0
+  Cost: 150
+  Effect: 3
+  Magnitude: 1
+  Prerequisites:
+  - {fileID: 11400000, guid: f8c758e904b6c83eb940a2b38b3e737c, type: 2}
+  Row: 3

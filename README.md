@@ -16,8 +16,10 @@ save file, not per-run.
 >   built once in the editor. Every dive has the same map.
 > - **Per-run variety is only in the puzzles.** The Conflux Vents sequence
 >   and the Cipher Lock target are randomized each dive.
-> - **No permadeath, roster, scars or skill tree yet.** There's no save
->   system.
+> - **No permadeath, roster or scars yet.** There is a small skill tree:
+>   7 Signal and Scan nodes bought with salvage from successful dives,
+>   saved per machine. Open it from the main menu or the crew room. Keys
+>   in a dive: G ghost call, F drone ping, X wall sight (once you own them).
 > - **One threat type.** Botsone repo drones, one per section past the
 >   start room. They patrol, investigate alarms and gunfire, chase, and
 >   lunge in to zap you. A crewmate can get a downed player back up.
@@ -168,6 +170,7 @@ all 3 puzzles -> extraction loop). An art pass (modelled ship interior,
 lighting, signage, CC0 props) and an audio pass (positional SFX,
 footsteps, section ambience) are also in, plus FPS crew with weapons and
 items. Phase 5 (Threat AI) is in: repo drones, player health, downed and
-revive, end screens. Phase 6 (skill tree) has not started. See docs/MVP_PLAN.md for granular
+revive, end screens. Phase 6 (skill tree, MVP slice) is in too, covered
+by automated tests but not playtested yet. See docs/MVP_PLAN.md for granular
 phase status and `.serena/memories/task_completion.md` for the exact
 automated-test coverage.

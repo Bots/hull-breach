@@ -574,6 +574,35 @@
 .credit-by { margin: 4px 0 0 4px; }
 .credit-detail { margin: 4px 0 0 4px; color: var(--steel); }
 
+/* ---------------------------------------------------------------- skill tree */
+
+.skills-head { flex-direction: row; justify-content: space-between; align-items: flex-end; }
+.skills-bank { font-size: 20px; color: var(--amber); margin-bottom: 28px; letter-spacing: 1px; }
+.skills-columns { flex-direction: row; }
+.skills-column { flex-grow: 1; flex-basis: 0; margin-right: 28px; }
+.skills-column:last-child { margin-right: 8px; }
+.skills-blurb { margin: 0 0 10px 4px; }
+
+.skill-card {
+    margin-bottom: 8px;
+    padding: 11px 16px 11px 14px;
+    background-color: rgba(8, 9, 11, 0.55);
+    border-left-width: 3px;
+    border-left-color: var(--steel-dim);
+}
+.skill-card.available { border-left-color: var(--amber); background-color: rgba(255, 138, 42, 0.07); }
+.skill-card.owned { border-left-color: var(--green); }
+.skill-card.locked { opacity: 0.6; }
+.skill-card-head { flex-direction: row; align-items: center; }
+.skill-card .set-name { padding-left: 0; }
+.skill-cost { font-size: 15px; color: var(--amber); letter-spacing: 1px; }
+.skill-card.owned .skill-cost { color: var(--green); }
+.skill-card.locked .skill-cost { color: var(--steel); }
+.skill-desc { margin-top: 4px; color: var(--text); font-size: 15px; }
+.skill-why { margin-top: 6px; }
+.btn.skill-buy { margin-top: 8px; align-self: flex-start; height: 34px; min-width: 0; width: 160px; padding: 0 16px; font-size: 18px; }
+.skills-flash { color: var(--green); }
+
 .settings-footer {
     flex-direction: row;
     align-items: center;
@@ -696,6 +725,67 @@
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
+/* ---------------------------------------------------------------- skill tree on the visor */
+
+.skill-strip {
+    position: absolute;
+    left: 60px; bottom: 150px;
+    flex-direction: row;
+}
+.skill-chip {
+    flex-direction: row;
+    align-items: center;
+    margin-right: 6px;
+    padding: 6px 10px;
+    background-color: rgba(8, 9, 11, 0.55);
+    border-top-width: 2px;
+    border-top-color: var(--line);
+}
+.skill-chip.live { border-top-color: var(--amber); background-color: rgba(255, 138, 42, 0.14); }
+.skill-chip.cooling { opacity: 0.55; }
+.skill-key {
+    font-size: 13px;
+    color: var(--amber);
+    margin-right: 8px;
+    padding: 0 5px;
+    border-width: 1px;
+    border-color: var(--amber-dim);
+}
+.skill-name { font-size: 14px; letter-spacing: 1px; color: var(--text); margin-right: 10px; }
+.skill-state { font-size: 12px; color: var(--steel); }
+.skill-chip.live .skill-state { color: var(--amber); }
+
+.skill-pattern {
+    position: absolute;
+    left: 60px; bottom: 206px;
+    padding: 8px 12px;
+    background-color: rgba(8, 9, 11, 0.55);
+    border-left-width: 2px;
+    border-left-color: var(--amber);
+}
+.skill-pattern-text { font-size: 13px; color: var(--text); margin-top: 4px; }
+
+/* scan marks: corner brackets, red for drones and green for crew */
+.scan-box { position: absolute; }
+.scan-corner { position: absolute; width: 10px; height: 10px; border-color: var(--red); }
+.scan-tl { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; }
+.scan-tr { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
+.scan-bl { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
+.scan-br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
+.scan-box.crew .scan-corner { border-color: #74ff9a; }
+.scan-tag {
+    position: absolute;
+    top: 100%; left: -80px; right: -80px;
+    margin-top: 4px;
+    -unity-text-align: upper-center;
+    font-size: 12px;
+    color: var(--red);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.crew .scan-tag { color: #74ff9a; }
+.scan-edge { position: absolute; width: 200px; height: 24px; }
+.scan-edge .scan-tag { top: 0; left: 0; right: 0; margin-top: 0; -unity-text-align: middle-center; }
+
 /* ---------------------------------------------------------------- health, hits, downed */
 
 .health {
@@ -770,3 +860,19 @@
     margin: -14px 0 22px 0;
 }
 .end-stats { font-size: 16px; letter-spacing: 3px; color: var(--steel); }
+
+/* what the dive paid */
+.end-ledger { width: 520px; margin-top: 26px; }
+.ledger-row {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--line);
+}
+.ledger-label { font-size: 16px; letter-spacing: 2px; color: var(--steel); }
+.ledger-value { font-size: 16px; color: var(--text); }
+.ledger-row.total { border-bottom-color: var(--amber-dim); }
+.ledger-row.total .ledger-label, .ledger-row.total .ledger-value { color: var(--amber); font-size: 20px; }
+.ledger-row.bank { border-bottom-width: 0; }
+.ledger-hint { margin: 10px 0 24px 0; }
