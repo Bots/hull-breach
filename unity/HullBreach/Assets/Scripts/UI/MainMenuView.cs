@@ -16,7 +16,7 @@ namespace HullBreach.UI
     /// </summary>
     public class MainMenuView : MonoBehaviour
     {
-        public enum State { Main, Join, Connecting, Room, Settings }
+        public enum State { Main, Join, Connecting, Room, Settings, Credits }
 
         public static MainMenuView Instance { get; private set; }
 
@@ -30,6 +30,7 @@ namespace HullBreach.UI
         private UiBackdrop _backdrop;
         private VisualElement _column, _main, _join, _connecting, _room, _card;
         private SettingsPanel _settings;
+        private CreditsPanel _credits;
         private TextField _codeField;
         private Label _joinError, _connectingText, _statusText, _roomCode, _roomHint, _copyHint;
         private Button _readyBtn, _startBtn;
@@ -96,10 +97,13 @@ namespace HullBreach.UI
             _main.Add(Item("01", "CREATE CREW", "Host a salvage run. Up to four of you.", CreateRoom));
             _main.Add(Item("02", "JOIN CREW", "Got a five letter crew code? Punch it in.", () => Show(State.Join)));
             _main.Add(Item("03", "SETTINGS", null, () => Show(State.Settings), small: true));
-            _main.Add(Item("04", "QUIT", "Leave the hull to rot.", Quit, small: true));
+            _main.Add(Item("04", "CREDITS", null, () => Show(State.Credits), small: true));
+            _main.Add(Item("05", "QUIT", "Leave the hull to rot.", Quit, small: true));
 
             _settings = new SettingsPanel(() => Show(State.Main));
             column.Add(_settings.Root);
+            _credits = new CreditsPanel(() => Show(State.Main));
+            column.Add(_credits.Root);
 
             // join
             _join = UiAssets.Box();
@@ -276,9 +280,10 @@ namespace HullBreach.UI
             Set(_connecting, s == State.Connecting);
             Set(_room, s == State.Room);
             Set(_settings.Root, s == State.Settings);
-            Set(_card, s != State.Connecting && s != State.Settings);
+            Set(_credits.Root, s == State.Credits);
+            Set(_card, s != State.Connecting && s != State.Settings && s != State.Credits);
             _column.EnableInClassList("compact", s == State.Room);
-            _column.EnableInClassList("wide", s == State.Settings);
+            _column.EnableInClassList("wide", s is State.Settings or State.Credits);
             if (s == State.Join)
             {
                 _joinError.text = _lastError ?? "";
@@ -292,7 +297,7 @@ namespace HullBreach.UI
                 _lastError = null;
             }
 
-            Reveal(s switch { State.Main => _main, State.Join => _join, State.Room => _room, State.Settings => _settings.Root, _ => _connecting });
+            Reveal(s switch { State.Main => _main, State.Join => _join, State.Room => _room, State.Settings => _settings.Root, State.Credits => _credits.Root, _ => _connecting });
         }
 
         private static void Set(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;

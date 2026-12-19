@@ -454,6 +454,25 @@
 
 .settings-scroll { flex-grow: 1; }
 
+/* a thin amber bar instead of the stock white scroller */
+.settings-scroll .unity-scroller--vertical { width: 8px; margin-left: 12px; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.settings-scroll .unity-scroller__low-button,
+.settings-scroll .unity-scroller__high-button { display: none; }
+.settings-scroll .unity-scroller--vertical .unity-base-slider__tracker {
+    background-color: rgba(236, 230, 220, 0.08);
+    border-width: 0;
+    border-radius: 0;
+}
+.settings-scroll .unity-scroller--vertical .unity-base-slider__dragger {
+    background-color: var(--amber);
+    border-width: 0;
+    border-radius: 0;
+    width: 8px;
+    margin-left: 0;
+}
+.settings-scroll .unity-scroller--vertical .unity-base-slider__dragger-border { display: none; }
+.settings-scroll .unity-scroller--vertical .unity-base-slider__drag-container { margin: 0; }
+
 .set-header { margin: 26px 0 6px 0; }
 
 .set-row {
@@ -534,6 +553,26 @@
     padding: 0;
 }
 .set-arrow:hover { color: var(--amber); border-color: var(--amber); }
+
+/* ---------------------------------------------------------------- credits */
+
+.credit {
+    border-bottom-width: 1px;
+    border-bottom-color: var(--line);
+    padding: 12px 8px 12px 4px;
+}
+
+.credit-head { flex-direction: row; align-items: center; }
+
+.credit-licence {
+    -unity-font-definition: url("/Assets/Art/Fonts/JetBrainsMono-Regular.ttf");
+    font-size: 15px;
+    color: var(--amber);
+    letter-spacing: 1px;
+}
+
+.credit-by { margin: 4px 0 0 4px; }
+.credit-detail { margin: 4px 0 0 4px; color: var(--steel); }
 
 .settings-footer {
     flex-direction: row;
