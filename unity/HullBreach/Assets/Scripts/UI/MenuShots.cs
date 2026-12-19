@@ -57,6 +57,10 @@ namespace HullBreach.UI
             yield return new WaitForSecondsRealtime(2.2f);
             yield return Shot("02_title");
 
+            menu.Show(MainMenuView.State.Credits);
+            yield return new WaitForSecondsRealtime(1.4f);
+            yield return Shot("02b_credits");
+
             menu.Show(MainMenuView.State.Join);
             yield return new WaitForSecondsRealtime(0.3f);
             menu.SetJoinCode("K7Q2X");
