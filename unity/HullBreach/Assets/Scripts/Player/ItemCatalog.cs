@@ -93,7 +93,7 @@ namespace HullBreach.Player
                 Id = ItemId.Pistol, Name = "Laser Pistol", Kind = ItemKind.Gun, Model = "Pistol",
                 Damage = 22f, Range = 60f, Interval = 0.2f, MagSize = 8, Ammo = AmmoType.Pistol, ReloadTime = 1.25f,
                 Spread = 1.2f, Recoil = 2.2f, Impulse = 3f, FireSound = "laser_pistol_shot", ReloadSound = "recharge_pistol", Bolt = new Color(1f, 0.16f, 0.1f),
-                ViewPos = new Vector3(0.1f, -0.17f, 0.36f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.1f, 0.36f),
+                ViewPos = new Vector3(0.1f, -0.17f, 0.36f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.1f, 0.46f),
                 HoldPos = new Vector3(-0.12f, -0.12f, 0.52f), TwoHanded = true,
             };
             d[(int)ItemId.Rifle] = new ItemDef

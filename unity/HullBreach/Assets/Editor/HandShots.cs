@@ -158,6 +158,35 @@ namespace HullBreach.Editor
                     continue;
                 }
 
+                if (parts[1] is "OffR" or "OffL")
+                {
+                    // let go with one hand, to see the other on its own
+                    GripPose gp = GripPoses.For(id);
+                    GripOriginals.TryAdd(id, (gp.Right, gp.Left));
+                    if (parts[1] == "OffR") gp.Right.On = false; else gp.Left.On = false;
+                    continue;
+                }
+
+                if (parts[1] is "PalmR" or "PalmL" or "NormalR" or "NormalL" or "FingersR" or "FingersL" or "ElbowR" or "ElbowL")
+                {
+                    // replace a hand's palm point or one of its directions outright, item space
+                    GripPose gp = GripPoses.For(id);
+                    GripOriginals.TryAdd(id, (gp.Right, gp.Left));
+                    bool right = parts[1].EndsWith("R");
+                    HandGrip hg = right ? gp.Right : gp.Left;
+                    hg.On = true;
+                    switch (parts[1][..^1])
+                    {
+                        case "Palm": hg.Palm = vec; break;
+                        case "Normal": hg.Normal = vec.normalized; break;
+                        case "Fingers": hg.Fingers = vec.normalized; break;
+                        default: hg.Elbow = vec; break;
+                    }
+
+                    if (right) gp.Right = hg; else gp.Left = hg;
+                    continue;
+                }
+
                 ItemDef def = ItemCatalog.Get(id);
                 System.Reflection.FieldInfo field = typeof(ItemDef).GetField(parts[1]);
                 if (def == null || field == null) { Debug.LogWarning($"[HandShots] bad tweak {key}"); continue; }

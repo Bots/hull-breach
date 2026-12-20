@@ -37,6 +37,8 @@ namespace HullBreach.Player
         private sealed class Arm
         {
             public Transform Upper, Lower, Hand;
+            public Transform Collar; // the clavicle, when the rig has one: first person slides this
+            public Vector3 CollarRest;
             public Vector3 Palm;
             public Quaternion Frame; // forward: wrist to knuckles, up: out of the palm
             public Vector3 UpperRest, LowerRest, HandRest;
@@ -97,6 +99,7 @@ namespace HullBreach.Player
                 Upper = Bone(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm),
                 Lower = Bone(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm),
                 Hand = Bone(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand),
+                Collar = Bone(right ? HumanBodyBones.RightShoulder : HumanBodyBones.LeftShoulder),
             };
             Transform index = Bone(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
             Transform middle = Bone(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
@@ -113,6 +116,7 @@ namespace HullBreach.Player
             arm.Frame = Quaternion.LookRotation(knuckles, palmOut);
             float len = h.InverseTransformPoint(middle.position).magnitude;
             arm.Palm = knuckles * len * 0.62f + palmOut * len * 0.16f;
+            if (arm.Collar != null) arm.CollarRest = arm.Collar.localPosition;
             arm.UpperRest = arm.Upper.localPosition;
             arm.LowerRest = arm.Lower.localPosition;
             arm.HandRest = arm.Hand.localPosition;
@@ -309,6 +313,7 @@ namespace HullBreach.Player
             Vector3 handPos = palm - handRot * Vector3.Scale(arm.Palm, arm.Hand.lossyScale);
 
             Transform upper = arm.Upper, lower = arm.Lower, hand = arm.Hand;
+            if (arm.Collar != null) arm.Collar.localPosition = arm.CollarRest;
             upper.localPosition = arm.UpperRest;
             lower.localPosition = arm.LowerRest;
             hand.localPosition = arm.HandRest;
@@ -329,7 +334,10 @@ namespace HullBreach.Player
                 Vector3 run = Vector3.RotateTowards(f.normalized, (target - shoulder).normalized, WristGive * Mathf.Deg2Rad, 0f);
                 elbowWant = target - run * fore;
                 Vector3 slideTo = elbowWant + (shoulder - elbowWant).normalized * up;
-                upper.position = shoulder + Vector3.ClampMagnitude(slideTo - shoulder, MaxShoulderSlide * w);
+                // slide the collarbone, not the upper arm on its own, so the shoulder skin travels
+                // with the arm instead of stretching (the first-person mesh has no torso to tear)
+                Transform slider = arm.Collar != null ? arm.Collar : upper;
+                slider.position += Vector3.ClampMagnitude(slideTo - shoulder, MaxShoulderSlide * w);
                 elbowPlaced = w > 0.999f && (slideTo - shoulder).magnitude <= MaxShoulderSlide;
                 SlideWanted = Mathf.Max(SlideWanted, (slideTo - shoulder).magnitude);
             }
