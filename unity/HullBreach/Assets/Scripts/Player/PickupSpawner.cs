@@ -52,6 +52,9 @@ namespace HullBreach.Player
         private static NetworkRunner _spawnedFor;
         private static readonly Collider[] Overlap = new Collider[4];
 
+        /// <summary>Forget the last dive, so the next one on the same session gets its pickups (PlayerNetworkSpawner.LeaveDive).</summary>
+        public static void Reset() => _spawnedFor = null;
+
         public static void SpawnAll(NetworkRunner runner)
         {
             if (runner == null || _spawnedFor == runner || !runner.IsSharedModeMasterClient)

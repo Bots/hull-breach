@@ -12,8 +12,9 @@ namespace HullBreach.UI
     /// How a dive ends: everyone made it to extraction, or the whole crew is down. Watches both
     /// from the networked state every peer already has (ExtractionZone, each player's
     /// PlayerHealth), so it needs no network object of its own. Replaces ExtractionZone's old
-    /// OnGUI box. Shows what the run cost, what it paid in salvage for the skill tree, and offers
-    /// the way back to the main menu.
+    /// OnGUI box. Shows what the run cost and what it paid in salvage for the skill tree. The host
+    /// calls the whole crew back to the room for the next dive (same session, same crew code);
+    /// anyone can leave the crew for the title instead.
     /// </summary>
     public class EndScreen : MonoBehaviour
     {
@@ -22,10 +23,15 @@ namespace HullBreach.UI
         private static EndScreen _instance;
         public static bool IsOpen => _instance != null && _instance._shown;
 
+        /// <summary>For test failure messages.</summary>
+        public static string DebugState => _instance == null ? "no instance" : $"built {_instance._root != null}, shown {_instance._shown}";
+
         private UIDocument _doc;
         private VisualElement _root;
         private Label _kicker, _title, _body, _stats;
         private VisualElement _ledger;
+        private Button _regroup;
+        private Label _waiting;
         private bool _shown;
         private float _allDown, _check;
 
@@ -58,8 +64,12 @@ namespace HullBreach.UI
             _ledger = UiAssets.Box("end-ledger");
             column.Add(_ledger);
             var row = UiAssets.Box("btn-row");
-            row.Add(MainMenuView.Btn("RETURN TO MENU", PauseMenu.LeaveToMenu, "primary"));
+            _regroup = MainMenuView.Btn("BACK TO CREW ROOM", Regroup, "primary");
+            row.Add(_regroup);
+            row.Add(MainMenuView.Btn("LEAVE CREW", PauseMenu.LeaveToMenu));
             column.Add(row);
+            _waiting = UiAssets.Text("WAITING ON THE HOST TO CALL THE CREW BACK", "caption", "end-waiting");
+            column.Add(_waiting);
             _root.style.display = DisplayStyle.None;
         }
 
@@ -74,7 +84,7 @@ namespace HullBreach.UI
                 return;
             }
 
-            if (_shown || (_check -= Time.deltaTime) > 0f) return;
+            if (_shown || (_check -= Time.unscaledDeltaTime) > 0f) return;
             _check = 0.25f;
             NetworkRunner runner = local.Runner;
 
@@ -101,15 +111,28 @@ namespace HullBreach.UI
             _kicker.text = won ? "HULL BN-0471   //   SALVAGE LOGGED" : "HULL BN-0471   //   CONTACT LOST";
             _title.text = won ? "DIVE COMPLETE" : "DIVE FAILED";
             _title.EnableInClassList("failed", !won);
-            _body.text = won
-                ? "The whole crew made extraction. Botsone Industries will never know it was gone."
-                : "The whole crew is down. The recovery drones log your gear as company property and the hull goes quiet again.";
+            int leftBehind = won && FindAnyObjectByType<ExtractionZone>() is { } z ? z.LeftBehind : 0;
+            _body.text = !won
+                ? "The whole crew is down. The recovery drones log your gear as company property and the hull goes quiet again."
+                : leftBehind == 0
+                    ? "The whole crew made extraction. Botsone Industries will never know it was gone."
+                    : $"You made extraction, but {(leftBehind == 1 ? "one of the crew was" : leftBehind + " of the crew were")} still down when the shuttle sealed. The shuttle pulled them in on the tether.";
             _stats.text = $"CREW  {crew}      DRONES DOWNED  {downed} / {drones}";
             FillLedger(won ? FindAnyObjectByType<ExtractionZone>() : null);
+            bool host = HullBreach.Networking.LobbyManager.CanReturnCrew(runner);
+            _regroup.style.display = host ? DisplayStyle.Flex : DisplayStyle.None;
+            _regroup.SetEnabled(true);
+            _waiting.style.display = host ? DisplayStyle.None : DisplayStyle.Flex;
 
             _root.style.display = DisplayStyle.Flex;
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;
+        }
+
+        private void Regroup()
+        {
+            _regroup.SetEnabled(false); // one press is plenty, the load takes a moment
+            HullBreach.Networking.LobbyManager.ReturnCrew(PlayerController.Local != null ? PlayerController.Local.Runner : null);
         }
 
         private void FillLedger(ExtractionZone zone)

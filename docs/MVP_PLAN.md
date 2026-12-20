@@ -235,6 +235,22 @@ still needs a human playtest.
      extract → debrief → spend salvage) is completable start to finish,
      in one sitting, by a 2-4 person friend group, without a crash.
 
+     **Status:** the loop closes. No separate DiveStateMachine yet: the
+     lobby, the dive scene and the End screen carry the states between them.
+     Extraction (7.2) needs every LIVING player on the pad, so someone who's
+     down doesn't block it; they get pulled in on the tether and the End
+     screen says so. The End screen (7.4) shows the payout ledger, and the
+     host gets BACK TO CREW ROOM, which reloads the Lobby for the whole crew
+     in the same Fusion session: same crew code, nobody ready, everyone can
+     spend salvage in SKILL TREE and dive again. Each peer tidies what it
+     owns on the way out (`PlayerNetworkSpawner.LeaveDive`), the drone and
+     pickup spawners reset, and the LobbyManager is spawned
+     DontDestroyOnLoad so the room survives the dive. 7.3 (push deeper) is
+     not built. `Editor/CrewReturnSmokeTestRunner.cs` runs 3 dives back to
+     back in one session and checks each one pays, returns to a clean room
+     and spawns fresh drones and pickups; MenuShots checks the return with
+     two real processes (`49_back_in_room`, `j3_back_in_room`).
+
 ## Phase 8 — Minimum UX/polish
 
 8.1. HUD: health, inventory slots, interact prompt, and a self-clarity

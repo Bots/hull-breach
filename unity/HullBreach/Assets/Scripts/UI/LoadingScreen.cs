@@ -43,7 +43,7 @@ namespace HullBreach.UI
 
         private UIDocument _doc;
         private VisualElement _root, _boot, _dive, _progressFill, _log;
-        private Label _percent, _tip, _phase;
+        private Label _percent, _tip, _phase, _bootCaption;
         private UiBackdrop _backdrop;
         private bool _showing;
         private string _waitScene;
@@ -53,10 +53,13 @@ namespace HullBreach.UI
         private readonly List<VisualElement> _logLines = new();
 
         /// <summary>Logo on black while the first scene loads.</summary>
-        public static void ShowBoot(string waitForScene) => Get()?.Open(false, waitForScene);
+        public static void ShowBoot(string waitForScene) => Get()?.Open(false, waitForScene, "POWERING DECK TERMINAL");
+
+        /// <summary>The crew heading back to the room after a dive (the boot look, its own caption).</summary>
+        public static void ShowReturn() => Get()?.Open(false, "Lobby", "CREW RECOVERED   //   BACK ON THE SHUTTLE");
 
         /// <summary>The dive briefing, until the Dive scene is in.</summary>
-        public static void ShowDive(string waitForScene = "Dive") => Get()?.Open(true, waitForScene);
+        public static void ShowDive(string waitForScene = "Dive") => Get()?.Open(true, waitForScene, null);
 
         /// <summary>Fade out now (still respecting the minimum display time).</summary>
         public static void Done()
@@ -97,9 +100,9 @@ namespace HullBreach.UI
             var logo = new Image { image = UiAssets.Load().Logo, uv = UiAssets.LogoUv, scaleMode = ScaleMode.ScaleToFit };
             logo.AddToClassList("boot-logo");
             _boot.Add(logo);
-            Label bootCaption = UiAssets.Text("POWERING DECK TERMINAL", "caption");
-            bootCaption.style.marginTop = 30;
-            _boot.Add(bootCaption);
+            _bootCaption = UiAssets.Text("POWERING DECK TERMINAL", "caption");
+            _bootCaption.style.marginTop = 30;
+            _boot.Add(_bootCaption);
             _root.Add(_boot);
 
             // dive briefing
@@ -154,8 +157,13 @@ namespace HullBreach.UI
             }
         }
 
-        private void Open(bool dive, string waitForScene)
+        private void Open(bool dive, string waitForScene, string caption)
         {
+            if (caption != null)
+            {
+                _bootCaption.text = caption;
+            }
+
             if (_showing && _boot.style.display == (dive ? DisplayStyle.None : DisplayStyle.Flex))
             {
                 _waitScene = waitForScene; // already up in this look

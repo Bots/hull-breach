@@ -109,9 +109,34 @@ namespace HullBreach.UI
             yield return Until(() => !LoadingScreen.Visible, 90f);
             yield return new WaitForSecondsRealtime(1.5f);
             yield return Shot("09_dive");
-            if (DiveShots.Enabled)
+            bool quick = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-hbquickreturn") >= 0;
+            if (DiveShots.Enabled || quick)
             {
-                yield return DiveShots.Host(Shot, _dir);
+                if (!quick)
+                {
+                    yield return DiveShots.Host(Shot, _dir);
+                }
+                else
+                {
+                    yield return Until(() => HullBreach.Player.PlayerController.Local != null, 30f);
+                    yield return new WaitForSecondsRealtime(4f);
+                }
+
+                // Phase 7: the host calls the crew back to the room, same session
+                EndScreen.DevShow(true);
+                yield return new WaitForSecondsRealtime(0.8f);
+                yield return Shot("47_end_host");
+                HullBreach.Networking.LobbyManager.ReturnCrew(HullBreach.Player.PlayerController.Local != null ? HullBreach.Player.PlayerController.Local.Runner : null);
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Shot("48_returning");
+                yield return Until(() => MainMenuView.Instance != null && MainMenuView.Instance.Current == MainMenuView.State.Room && !LoadingScreen.Visible, 60f);
+                yield return Until(() => Crew() >= 2, 20f);
+                yield return new WaitForSecondsRealtime(2.5f);
+                Debug.Log($"[MenuShots] back in the room: crew {Crew()}, avatars {Object.FindObjectsByType<HullBreach.Player.PlayerController>(FindObjectsSortMode.None).Length}, code {MainMenuView.Instance?.RoomCode}");
+                Debug.Log($"[MenuShots] menu ui: {MainMenuView.Instance?.DebugUi()}");
+                yield return Shot("49_back_in_room");
+                // stay in the room until the joiner has its shot, or it'd see the host leave instead
+                yield return Until(() => File.Exists(Path.Combine(_dir, "joiner_back.txt")), 90f);
             }
 
             Debug.Log($"[MenuShots] done, active scene {SceneManager.GetActiveScene().name}");
@@ -143,9 +168,22 @@ namespace HullBreach.UI
             yield return Shot("j2_loading");
             yield return Until(() => !LoadingScreen.Visible, 90f);
             yield return new WaitForSecondsRealtime(4f);
-            if (DiveShots.Enabled)
+            bool quick = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-hbquickreturn") >= 0;
+            if (DiveShots.Enabled || quick)
             {
-                yield return DiveShots.Joiner(Shot, Path.GetDirectoryName(_joinFile));
+                if (!quick)
+                {
+                    yield return DiveShots.Joiner(Shot, Path.GetDirectoryName(_joinFile));
+                }
+
+                // the host calls everyone back: we should land in the same room without our avatar
+                yield return Until(() => MainMenuView.Instance != null && MainMenuView.Instance.Current == MainMenuView.State.Room && !LoadingScreen.Visible, 90f);
+                yield return new WaitForSecondsRealtime(3f);
+                Debug.Log($"[MenuShots] joiner lobby objects {Object.FindObjectsByType<LobbyManager>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length}");
+                Debug.Log($"[MenuShots] joiner back in the room: crew {Crew()}, avatars {Object.FindObjectsByType<HullBreach.Player.PlayerController>(FindObjectsSortMode.None).Length}, code {MainMenuView.Instance?.RoomCode}");
+                Debug.Log($"[MenuShots] menu ui: {MainMenuView.Instance?.DebugUi()}");
+                yield return Shot("j3_back_in_room");
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(_joinFile), "joiner_back.txt"), "back");
             }
 
             Debug.Log("[MenuShots] joiner done");

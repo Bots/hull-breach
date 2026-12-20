@@ -71,15 +71,21 @@ namespace HullBreach.Gameplay
 
         private void OnTriggerEnter(Collider other)
         {
-            if (other.GetComponentInParent<HullBreach.Player.PlayerController>() != null)
+            // the player object itself, not transform.root: Fusion parents scene content under its own roots
+            var player = other.GetComponentInParent<HullBreach.Player.PlayerController>();
+            if (player != null)
             {
-                _playersInside.Add(other.transform.root.gameObject);
+                _playersInside.Add(player.gameObject);
             }
         }
 
         private void OnTriggerExit(Collider other)
         {
-            _playersInside.Remove(other.transform.root.gameObject);
+            var player = other.GetComponentInParent<HullBreach.Player.PlayerController>();
+            if (player != null)
+            {
+                _playersInside.Remove(player.gameObject);
+            }
         }
 
         private void Update()
@@ -89,10 +95,38 @@ namespace HullBreach.Gameplay
                 return;
             }
 
+            // Phase 7.2: every LIVING player has to be on the pad. A downed crewmate nobody can reach
+            // doesn't hold the shuttle hostage; if everyone's down the dive is lost anyway (EndScreen).
             NetworkRunner runner = NetworkRunner.Instances.FirstOrDefault(r => r != null && r.IsRunning);
-            int activePlayerCount = runner != null ? runner.ActivePlayers.Count() : 0;
+            int living = 0, livingInside = 0, withHealth = 0;
+            foreach (HullBreach.Player.PlayerHealth h in HullBreach.Player.PlayerHealth.All)
+            {
+                if (h == null || h.Object == null || !h.Object.IsValid || h.Runner != runner)
+                {
+                    continue;
+                }
 
-            bool allPresent = activePlayerCount > 0 && _playersInside.Count >= activePlayerCount;
+                withHealth++;
+                if (h.Downed)
+                {
+                    continue;
+                }
+
+                living++;
+                if (_playersInside.Contains(h.gameObject))
+                {
+                    livingInside++;
+                }
+            }
+
+            if (withHealth == 0 && runner != null)
+            {
+                // no health on the players (old test rigs): fall back to everyone connected
+                living = runner.ActivePlayers.Count();
+                livingInside = _playersInside.Count;
+            }
+
+            bool allPresent = living > 0 && livingInside >= living;
 
             _holdTimer = allPresent ? _holdTimer + Time.deltaTime : 0f;
 
@@ -108,6 +142,9 @@ namespace HullBreach.Gameplay
         public int PuzzleCount { get; private set; }
         public int SalvageEarned { get; private set; }
         public bool PaidOut { get; private set; }
+
+        /// <summary>How many of the crew were down when the shuttle left, for the end screen.</summary>
+        public int LeftBehind { get; private set; }
 
         private void PayOut()
         {
@@ -127,6 +164,8 @@ namespace HullBreach.Gameplay
                 }
             }
 
+            NetworkRunner runner = NetworkRunner.Instances.FirstOrDefault(r => r != null && r.IsRunning);
+            LeftBehind = HullBreach.Player.PlayerHealth.All.Count(h => h != null && h.Object != null && h.Object.IsValid && h.Runner == runner && h.Downed);
             SalvageEarned = HullBreach.SkillTree.SalvageAward.Grant(PuzzlesSolved, PuzzleCount);
             PaidOut = true;
             Debug.Log($"[ExtractionZone] Dive complete: {PuzzlesSolved}/{PuzzleCount} puzzles, +{SalvageEarned} salvage " +
