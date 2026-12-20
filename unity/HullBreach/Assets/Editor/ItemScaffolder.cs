@@ -497,7 +497,7 @@ namespace HullBreach.Editor
         private static void BuildPickup()
         {
             var root = new GameObject("Pickup");
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             root.AddComponent<ItemPickup>();
             PrefabUtility.SaveAsPrefabAsset(root, $"{ItemDir}/Pickup.prefab");
             Object.DestroyImmediate(root);

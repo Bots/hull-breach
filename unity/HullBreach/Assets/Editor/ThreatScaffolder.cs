@@ -71,7 +71,7 @@ namespace HullBreach.Editor
 
             var root = new GameObject("RepoDrone");
             var no = root.AddComponent<NetworkObject>();
-            no.Flags |= NetworkObjectFlags.MasterClientObject;
+            no.MasterOwned();
             root.AddComponent<NetworkTransform>();
             root.AddComponent<RepoDrone>();
             var col = root.AddComponent<BoxCollider>();

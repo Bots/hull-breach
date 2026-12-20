@@ -84,9 +84,15 @@ namespace HullBreach.UI
                 return;
             }
 
-            if (_shown || (_check -= Time.unscaledDeltaTime) > 0f) return;
+            if ((_check -= Time.unscaledDeltaTime) > 0f) return;
             _check = 0.25f;
             NetworkRunner runner = local.Runner;
+            if (_shown)
+            {
+                // the host can quit while this is up; whoever takes over gets the button
+                ShowHostControls(runner);
+                return;
+            }
 
             var zone = FindAnyObjectByType<ExtractionZone>();
             if (zone != null && zone.DiveComplete)
@@ -119,15 +125,23 @@ namespace HullBreach.UI
                     : $"You made extraction, but {(leftBehind == 1 ? "one of the crew was" : leftBehind + " of the crew were")} still down when the shuttle sealed. The shuttle pulled them in on the tether.";
             _stats.text = $"CREW  {crew}      DRONES DOWNED  {downed} / {drones}";
             FillLedger(won ? FindAnyObjectByType<ExtractionZone>() : null);
-            bool host = HullBreach.Networking.LobbyManager.CanReturnCrew(runner);
-            _regroup.style.display = host ? DisplayStyle.Flex : DisplayStyle.None;
             _regroup.SetEnabled(true);
-            _waiting.style.display = host ? DisplayStyle.None : DisplayStyle.Flex;
+            ShowHostControls(runner);
 
             _root.style.display = DisplayStyle.Flex;
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;
         }
+
+        private void ShowHostControls(NetworkRunner runner)
+        {
+            bool host = HullBreach.Networking.LobbyManager.CanReturnCrew(runner);
+            _regroup.style.display = host ? DisplayStyle.Flex : DisplayStyle.None;
+            _waiting.style.display = host ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        /// <summary>For tests: is BACK TO CREW ROOM showing right now.</summary>
+        public static bool RegroupShown => IsOpen && _instance._regroup.style.display.value == DisplayStyle.Flex;
 
         private void Regroup()
         {

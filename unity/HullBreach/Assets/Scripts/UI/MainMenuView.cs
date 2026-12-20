@@ -42,6 +42,8 @@ namespace HullBreach.UI
         private readonly List<(VisualElement row, Label name, Label tag, VisualElement led, Label state)> _slots = new();
         private float _pulseT;
         private string _lastError;
+        private bool? _wasHost;
+        private float _tookOverUntil;
 
         private void Awake()
         {
@@ -531,10 +533,19 @@ namespace HullBreach.UI
             _readyBtn.SetEnabled(true);
             _readyBtn.text = localReady ? "STAND DOWN" : "READY UP";
             _readyBtn.EnableInClassList("active-toggle", localReady);
+            // whoever is scene authority right now runs the room, so this follows the host quitting
             bool host = lobby.Runner.IsSceneAuthority;
+            if (_wasHost == false && host)
+            {
+                _tookOverUntil = Time.unscaledTime + 8f;
+                Debug.Log("[MainMenuView] The host left, this peer runs the crew now.");
+            }
+
+            _wasHost = host;
             _startBtn.style.display = host ? DisplayStyle.Flex : DisplayStyle.None;
             _startBtn.SetEnabled(lobby.CanStartDive);
-            _roomHint.text = !host ? "THE HOST STARTS THE DIVE ONCE EVERYONE'S READY."
+            _roomHint.text = host && Time.unscaledTime < _tookOverUntil ? "THE HOST LEFT. YOU'RE RUNNING THE CREW NOW."
+                : !host ? "THE HOST STARTS THE DIVE ONCE EVERYONE'S READY."
                 : lobby.CanStartDive ? "EVERYONE'S SUITED UP. START WHEN YOU ARE."
                 : "WAITING FOR THE WHOLE CREW TO READY UP.";
         }

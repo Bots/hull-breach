@@ -39,7 +39,20 @@ namespace HullBreach.Gameplay
         [SerializeField] private AudioClip _failClip;
 
         /// <summary>See ConfluxVentsPuzzle.SetGatedAirlock for why this is a runtime setter, not a prefab-time reference.</summary>
-        public void SetGatedAirlock(Airlock airlock) => _gatedAirlock = airlock;
+        public void SetGatedAirlock(Airlock airlock)
+        {
+            _gatedAirlock = airlock;
+            if (Object != null && Object.HasStateAuthority)
+            {
+                GatedAirlockNet = airlock;
+            }
+        }
+
+        // The same link, networked, so whoever takes the room over when the host quits can still
+        // open the door. The local field above only ever got set on the peer that spawned both.
+        [Networked] private Airlock GatedAirlockNet { get; set; }
+
+        private Airlock GatedAirlock => _gatedAirlock != null ? _gatedAirlock : GatedAirlockNet;
 
         [Networked, Capacity(GlyphCount)]
         public NetworkArray<int> TargetSequence => default;
@@ -165,7 +178,11 @@ namespace HullBreach.Gameplay
             }
 
             _state = PuzzleState.Solved;
-            _gatedAirlock?.Unlock();
+            Airlock gate = GatedAirlock;
+            if (gate != null)
+            {
+                gate.Unlock();
+            }
         }
 
         public void OnFail()

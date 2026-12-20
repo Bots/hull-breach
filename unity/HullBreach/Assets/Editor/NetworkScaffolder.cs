@@ -58,7 +58,7 @@ namespace HullBreach.Editor
         private static NetworkObject CreateLobbyManagerPrefab()
         {
             GameObject root = new("LobbyManagerSingleton");
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             root.AddComponent<LobbyManager>();
 
             System.IO.Directory.CreateDirectory("Assets/Prefabs");
