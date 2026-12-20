@@ -68,7 +68,7 @@ namespace HullBreach.UI
             row.Add(_regroup);
             row.Add(MainMenuView.Btn("LEAVE CREW", PauseMenu.LeaveToMenu));
             column.Add(row);
-            _waiting = UiAssets.Text("WAITING ON THE HOST TO CALL THE CREW BACK", "caption", "end-waiting");
+            _waiting = UiAssets.Text("WAITING ON THE HOST. THEY'RE PROBABLY READING THIS TOO.", "caption", "end-waiting");
             column.Add(_waiting);
             _root.style.display = DisplayStyle.None;
         }
@@ -113,10 +113,10 @@ namespace HullBreach.UI
             _title.EnableInClassList("failed", !won);
             int leftBehind = won && FindAnyObjectByType<ExtractionZone>() is { } z ? z.LeftBehind : 0;
             _body.text = !won
-                ? "The whole crew is down. The recovery drones log your gear as company property and the hull goes quiet again."
+                ? HullBreach.UI.Quips.Pick(HullBreach.UI.Quips.Lost)
                 : leftBehind == 0
-                    ? "The whole crew made extraction. Botsone Industries will never know it was gone."
-                    : $"You made extraction, but {(leftBehind == 1 ? "one of the crew was" : leftBehind + " of the crew were")} still down when the shuttle sealed. The shuttle pulled them in on the tether.";
+                    ? HullBreach.UI.Quips.Pick(HullBreach.UI.Quips.Won)
+                    : $"You made extraction, but {(leftBehind == 1 ? "one of the crew was" : leftBehind + " of the crew were")} still face down when the shuttle sealed. The shuttle dragged them in on the tether. They'll be fine. Probably.";
             _stats.text = $"CREW  {crew}      DRONES DOWNED  {downed} / {drones}";
             FillLedger(won ? FindAnyObjectByType<ExtractionZone>() : null);
             bool host = HullBreach.Networking.LobbyManager.CanReturnCrew(runner);
@@ -158,9 +158,10 @@ namespace HullBreach.UI
             Row("EXTRACTION FEE", HullBreach.SkillTree.SalvageAward.Base.ToString());
             Row($"PUZZLES SOLVED  {zone.PuzzlesSolved} / {zone.PuzzleCount}", (HullBreach.SkillTree.SalvageAward.PerPuzzle * zone.PuzzlesSolved).ToString());
             if (sweep) Row("CLEAN SWEEP", HullBreach.SkillTree.SalvageAward.AllSolvedBonus.ToString());
+            Row("HAZARD PAY", "0");
             Row("SALVAGE EARNED", "+" + zone.SalvageEarned, "total");
             Row("CREW SALVAGE NOW", HullBreach.SkillTree.SaveData.Current.Salvage.ToString(), "bank");
-            _ledger.Add(UiAssets.Text("Spend it on the skill tree from the main menu.", "caption", "ledger-hint"));
+            _ledger.Add(UiAssets.Text("Spend it on the skill tree from the main menu. Or don't, we're not your mom.", "caption", "ledger-hint"));
         }
 
         private void Hide()

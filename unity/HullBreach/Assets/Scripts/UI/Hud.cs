@@ -31,6 +31,12 @@ namespace HullBreach.UI
         private SkillHud _skillHud;
         private Camera _cam;
         private VisualElement _healthBox, _healthFill, _healthLag, _hitMarker, _downed, _reviveBar, _reviveFill;
+        private Label _downedHint;
+        private VisualElement _pa;
+        private Label _paLine;
+        private AudioSource _paAudio;
+        private float _paNext = 40f, _paHide;
+        private bool _wasDown;
         private Label _healthNum;
         private float _hitShow, _hurt, _lag = 1f;
         private bool _kill;
@@ -215,13 +221,21 @@ namespace HullBreach.UI
 
             _downed = UiAssets.Box("downed");
             _downed.Add(UiAssets.Text("YOU'RE DOWN", "downed-title", "display"));
-            _downed.Add(UiAssets.Text("Your suit locked up. A crewmate can get you back on your feet.", "downed-hint"));
+            _downedHint = UiAssets.Text(Quips.Downed[0], "downed-hint");
+            _downed.Add(_downedHint);
             _root.Add(_downed);
 
             _reviveBar = UiAssets.Box("revive-bar");
             _reviveFill = UiAssets.Box("revive-fill");
             _reviveBar.Add(_reviveFill);
             _root.Add(_reviveBar);
+
+            // the Botsone PA: a chime and a line of company nonsense every couple of minutes
+            _pa = UiAssets.Box("pa");
+            _pa.Add(UiAssets.Text("BOTSONE PA", "kicker", "pa-label"));
+            _paLine = UiAssets.Text("", "pa-line");
+            _pa.Add(_paLine);
+            _root.Add(_pa);
 
             if (_skills != null)
             {
@@ -236,6 +250,10 @@ namespace HullBreach.UI
             _heart.loop = true;
             _heart.spatialBlend = 0f;
             _heart.volume = 0f;
+            _paAudio = gameObject.AddComponent<AudioSource>();
+            _paAudio.clip = ItemEffects.Clip("pa_chime");
+            _paAudio.spatialBlend = 0f;
+            _paAudio.volume = 0.55f;
 
             if (_inv != null)
             {
@@ -317,6 +335,8 @@ namespace HullBreach.UI
             _healthBox.EnableInClassList("low", low || down);
 
             _downed.style.display = down ? DisplayStyle.Flex : DisplayStyle.None;
+            if (down && !_wasDown) _downedHint.text = Quips.Pick(Quips.Downed); // a fresh line each time you hit the deck
+            _wasDown = down;
             float revive = PlayerHealth.LocalReviveProgress;
             _reviveBar.style.display = revive > 0f ? DisplayStyle.Flex : DisplayStyle.None;
             _reviveFill.style.width = Length.Percent(revive * 100f);
@@ -376,6 +396,21 @@ namespace HullBreach.UI
             _mag.EnableInClassList("low", gun && _inv.HeldCount <= Mathf.Max(1, held.MagSize / 4));
         }
 
+        private void UpdatePa(float dt)
+        {
+            _paNext -= dt;
+            _paHide -= dt;
+            if (_paNext <= 0f)
+            {
+                _paNext = Random.Range(90f, 150f);
+                _paHide = 7f;
+                _paLine.text = Quips.Pick(Quips.Pa);
+                if (_paAudio.clip != null) _paAudio.Play();
+            }
+
+            _pa.EnableInClassList("on", _paHide > 0f);
+        }
+
         private void Update()
         {
             if (_root == null)
@@ -392,6 +427,7 @@ namespace HullBreach.UI
 
             // crosshair opens up when you move and when you shoot, closes when you aim
             float dt = Time.deltaTime;
+            UpdatePa(dt);
             float move = _controller != null ? (_controller.IsSprinting ? 1f : 0.35f) : 0f;
             Vector3 v = _controller != null && _controller.TryGetComponent(out CharacterController cc) ? cc.velocity : Vector3.zero;
             float target = Mathf.Clamp01(new Vector2(v.x, v.z).magnitude / 6f) * move * 18f;

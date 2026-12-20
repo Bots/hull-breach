@@ -212,6 +212,7 @@ namespace HullBreach.UI
             Debug.Log($"[DiveShots] drones {RepoDrone.All.Count}: " + string.Join(", ", RepoDrone.All.Select(d => $"{d.State} home {d.Home} at {d.transform.position:F1}")));
             if (drone == null) yield break;
             var health = me.GetComponent<PlayerHealth>();
+            int mateCount = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None).Length - 1;
 
             Teleport(me, new Vector3(-1.4f, 0f, -3.8f));
             yield return Wait(0.3f);
@@ -305,13 +306,21 @@ namespace HullBreach.UI
             yield return Wait(0.8f);
             yield return shot("42_low_health");
             health.Rpc_Hit(500f, me.transform.position + fwd * 2f);
-            yield return Wait(2f);
+            yield return Wait(0.35f);
+            yield return shot("43a_going_down"); // the ragdoll mid-flop, from the death cam
+            yield return Wait(1.65f);
             yield return shot("43_downed");
 
             File.WriteAllText(Path.Combine(dir, "sig_revive"), "");
             yield return Wait(3.6f);
             yield return shot("43b_being_revived"); // the crewmate kneeling over us, if they're in view
             yield return Until(() => !health.Downed, 15f);
+            if (health.Downed && mateCount == 0)
+            {
+                health.Rpc_Revive(); // nobody else on board to do it: get up on our own to see the ragdoll stand back up
+                yield return Wait(0.25f);
+                yield return shot("43c_getting_up");
+            }
             Debug.Log($"[DiveShots] revived: {!health.Downed}, health {health.Health:F0}");
             yield return Wait(1.2f);
             yield return shot("44_revived");

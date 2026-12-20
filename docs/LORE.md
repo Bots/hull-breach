@@ -26,10 +26,12 @@ Botsone still technically owns every hull, which is why the corridors say "PROPE
 
 - **Company logo** on the south wall of Sector A (crew staging) and Sector E (extraction).
 - **Builder's plate** by the first pressure door in Sector A.
-- **Morale posters**, one per section: "Safety is everyone's job" (days without a pressure incident: 000) and "A Botsone hull never breaks".
+- **Morale posters**, one per section. There are ten of them in `Resources/Posters` and `PosterShuffle` deals a different set onto the walls every dive (seeded off the room code, so the whole crew sees the same ones). They're the usual corporate stuff gone wrong: days without a pressure incident (000), employee of the month (vacant since 2094), hard hats are mandatory (yes, in space), keep your hands attached.
 - **"Property of" stencils** in every corridor.
 - **The lobby** shows the contract: strip hull BN-0471.
 - **The dive complete screen** logs the salvage against BN-0471.
+- **The PA.** Every couple of minutes the ship's automated PA chimes and reads out a Botsone announcement nobody asked for. It's been running unattended since the company went under and it hasn't noticed. Lines live in `Scripts/UI/Quips.cs`.
+- **Hazard pay** is listed on the lobby card and the end screen ledger. It's always zero.
 
 The art comes from `tools/generate_branding.py` and is placed by `Assets/Editor/BotsoneBranding.cs`.
 

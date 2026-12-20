@@ -52,6 +52,11 @@ namespace HullBreach.UI
                 new Entry("Roboto Condensed", "Google", "Apache License 2.0", null),
                 new Entry("JetBrains Mono", "JetBrains", "SIL Open Font License 1.1", null),
             }),
+            ("SPECIAL THANKS", new[]
+            {
+                new Entry("Everyone who said the hands looked fine", "You lied to us", "NO LICENSE NEEDED", "We fixed them anyway."),
+                new Entry("Botsone Industries", "Built to hold", "ALL RIGHTS RESERVED, ALLEGEDLY", "For leaving all this stuff lying around."),
+            }),
         };
 
         public VisualElement Root { get; }

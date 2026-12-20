@@ -120,9 +120,10 @@ namespace HullBreach.Player
 
             bool holding = LocalInput.GameplayActive && !Downed &&
                            ((Keyboard.current != null && Keyboard.current[Key.E].isPressed) || (LocalInput.Scripted && LocalInput.ScriptInteract));
-            bool reviving = holding && _interactor.CurrentTarget is PlayerHealth target && target != this && target.Downed;
+            PlayerHealth other = Revivable(_interactor.CurrentTarget);
+            bool reviving = holding && other != null && other != this && other.Downed;
             if (HasStateAuthority && Reviving != reviving) Reviving = reviving;
-            if (reviving && _interactor.CurrentTarget is PlayerHealth other)
+            if (reviving)
             {
                 LocalReviveProgress += Time.deltaTime / ReviveSeconds;
                 if (LocalReviveProgress >= 1f)
@@ -137,7 +138,10 @@ namespace HullBreach.Player
             }
         }
 
-        public string GetInteractPrompt() => "GET THEM UP (HOLD)";
+        /// <summary>Who you're looking at to revive: the player's capsule, or their ragdoll lying somewhere near it.</summary>
+        private static PlayerHealth Revivable(IInteractable target) => target as PlayerHealth ?? (target as RagdollTarget)?.Ragdoll?.Owner;
+
+        public string GetInteractPrompt() => "PEEL THEM OFF THE FLOOR (HOLD)";
 
         public bool CanInteract() => Object != null && Object.IsValid && Downed && !HasInputAuthority;
 
