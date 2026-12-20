@@ -1,3 +1,4 @@
+using System.Linq;
 using System.IO;
 using System.Text;
 using HullBreach.Player;
@@ -54,6 +55,12 @@ namespace HullBreach.Editor
                 variants = System.Array.Empty<string>();
             }
 
+            if (only == "fingers")
+            {
+                RenderFingers();
+                variants = System.Array.Empty<string>();
+            }
+
             for (int v = 0; v < variants.Length; v++)
             {
                 Tweak(variants[v]);
@@ -95,6 +102,9 @@ namespace HullBreach.Editor
             _armsShift = Vector3.zero;
             _handScale = 1f;
             _fov = EyeFov;
+            CrewBody.StraightWrist = 0.75f;
+            CrewBody.MaxShoulderSlide = 0.2f;
+            CrewBody.WristGive = 35f;
             foreach ((ItemId id, (HandGrip r, HandGrip l)) in GripOriginals)
             {
                 GripPoses.For(id).Right = r;
@@ -117,8 +127,22 @@ namespace HullBreach.Editor
                 if (key == "Arms") { _armsShift = vec; continue; }
                 if (key == "HandScale") { _handScale = v[0]; continue; }
                 if (key == "Fov") { _fov = v[0]; continue; }
+                if (key == "StraightWrist") { CrewBody.StraightWrist = v[0]; continue; }
+                if (key == "ShoulderSlide") { CrewBody.MaxShoulderSlide = v[0]; continue; }
+                if (key == "WristGive") { CrewBody.WristGive = v[0]; continue; }
                 string[] parts = key.Split('.');
                 if (parts.Length != 2 || !System.Enum.TryParse(parts[0], out ItemId id)) continue;
+                if (parts[1] is "CurlR" or "CurlL")
+                {
+                    // finger curl, index to little (4 values), then optionally thumb and thumb-in
+                    GripPose gp = GripPoses.For(id);
+                    GripOriginals.TryAdd(id, (gp.Right, gp.Left));
+                    var curl = new Vector4(v[0], v[1], v[2], v[3]);
+                    if (parts[1] == "CurlR") { gp.Right.Curl = curl; if (v.Length > 4) gp.Right.Thumb = v[4]; if (v.Length > 5) gp.Right.ThumbIn = v[5]; }
+                    else { gp.Left.Curl = curl; if (v.Length > 4) gp.Left.Thumb = v[4]; if (v.Length > 5) gp.Left.ThumbIn = v[5]; }
+                    continue;
+                }
+
                 if (parts[1] is "GripR" or "GripL")
                 {
                     // nudge a hand's palm, item space
@@ -274,6 +298,13 @@ namespace HullBreach.Editor
             return b;
         }
 
+        private static void LogBodyWrists(string tag, CrewBody b)
+        {
+            var dummy = new GameObject("dummy").AddComponent<HeldItem>();
+            LogBody(tag, b, dummy);
+            Object.DestroyImmediate(dummy.gameObject);
+        }
+
         private static void LogBody(string tag, CrewBody b, HeldItem held)
         {
             Animator a = b.Animator;
@@ -283,6 +314,26 @@ namespace HullBreach.Editor
             Transform hand = a.GetBoneTransform(HumanBodyBones.RightHand), tip = hand.Find("mixamorig:RightHandMiddle1/mixamorig:RightHandMiddle2/mixamorig:RightHandMiddle3/mixamorig:RightHandMiddle4");
             Transform fore = a.GetBoneTransform(HumanBodyBones.RightLowerArm);
             if (tip != null) Debug.Log($"[HandShots] {tag} hand {(tip.position - hand.position).magnitude * 100f:F1}cm forearm {(hand.position - fore.position).magnitude * 100f:F1}cm");
+            string Wrist(bool right)
+            {
+                Transform h = a.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+                Transform l = a.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
+                Transform m = a.GetBoneTransform(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
+                Transform ix = a.GetBoneTransform(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
+                Transform li = a.GetBoneTransform(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal);
+                Vector3 fore = (h.position - l.position).normalized, knuckles = (m.position - h.position).normalized;
+                Vector3 across = (ix.position - li.position).normalized;
+                Vector3 palm = Vector3.Cross(knuckles, across).normalized * (right ? 1f : -1f);
+                // bend split: up/down toward the palm (flexion) and side to side (deviation)
+                float flex = Vector3.SignedAngle(Vector3.ProjectOnPlane(fore, across), knuckles - Vector3.Project(knuckles, across), across);
+                float dev = 90f - Vector3.Angle(fore, across);
+                (Vector3 framePalm, Vector3 frameKnuckles) = b.HandFrame(right);
+                GripPose gp = held != null && held.Def != null ? GripPoses.For(held.Def.Id) : null;
+                string want = gp == null ? "" : $" want {held.transform.TransformDirection(right ? gp.Right.Normal : gp.Left.Normal):F2}";
+                return $"{(right ? "R" : "L")} wrist {Vector3.Angle(fore, knuckles):F0}deg (flex {flex:F0}, side {dev:F0}) palm {palm:F2} frame {framePalm:F2} kn {knuckles:F2} framekn {frameKnuckles:F2}{want}";
+            }
+
+            Debug.Log($"[HandShots] {tag} slide {b.SlideWanted * 100f:F0}cm {Wrist(true)} | {Wrist(false)}");
             Debug.Log($"[HandShots] {tag} root {b.transform.position:F2} hips {P(HumanBodyBones.Hips)} head {P(HumanBodyBones.Head)} rShoulder {P(HumanBodyBones.RightUpperArm)} rHand {P(HumanBodyBones.RightHand)} lHand {P(HumanBodyBones.LeftHand)} held {held.transform.position:F2} short {b.ReachShort * 100f:F1}cm bounds {bb.center:F2} {bb.size:F2}");
         }
 
@@ -316,6 +367,67 @@ namespace HullBreach.Editor
             foreach (GameObject go in bodies) Object.DestroyImmediate(go);
         }
 
+        /// <summary>
+        /// The bare right hand of each crew body with every finger muscle set straight from a curl
+        /// value (no item, no IK), seen from the back and from the thumb side: fingers_<crew>_<curl>_*.
+        /// Also logs the arm's bones below the elbow and the avatar's finger limits, to tell a bad
+        /// rig from a bad grip.
+        /// </summary>
+        private static void RenderFingers()
+        {
+            string[] names = HumanTrait.MuscleName;
+            int M(string n) => System.Array.IndexOf(names, n);
+            string[] fingers = { "Index", "Middle", "Ring", "Little" };
+            foreach (int crew in new[] { 0, 1 })
+            {
+                foreach (float v in new[] { 1f, 0f, -1f })
+                {
+                    // a fresh body per shot: outside the player loop a skinned mesh only skins once
+                    GameObject go = Object.Instantiate(Resources.Load<GameObject>($"Crew/Crew_{crew}"));
+                    go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    var b = go.GetComponent<CrewBody>();
+                    b.Init();
+                    Animator a = b.Animator;
+                    a.Rebind();
+                    a.Update(0f);
+                    a.Update(0.5f);
+                    Transform hand = a.GetBoneTransform(HumanBodyBones.RightHand);
+                    Transform hips = a.GetBoneTransform(HumanBodyBones.Hips);
+                    Vector3 hipPos = hips.localPosition;
+                    Quaternion hipRot = hips.localRotation;
+                    var poser = new HumanPoseHandler(a.avatar, go.transform);
+                    var pose = new HumanPose();
+                    poser.GetHumanPose(ref pose);
+                    if (v > 0.5f)
+                    {
+                        LogBodyWrists($"idle crew {crew}", b);
+                        Debug.Log($"[HandShots] crew {crew} idle right index {pose.muscles[M("Right Index 1 Stretched")]:F2} {pose.muscles[M("Right Index 2 Stretched")]:F2} {pose.muscles[M("Right Index 3 Stretched")]:F2} spread {pose.muscles[M("Right Index Spread")]:F2}, thumb {pose.muscles[M("Right Thumb 1 Stretched")]:F2} {pose.muscles[M("Right Thumb 2 Stretched")]:F2} {pose.muscles[M("Right Thumb 3 Stretched")]:F2} spread {pose.muscles[M("Right Thumb Spread")]:F2}");
+                    }
+
+                    foreach (string f in fingers)
+                    {
+                        for (int j = 1; j <= 3; j++) pose.muscles[M($"Right {f} {j} Stretched")] = v;
+                        pose.muscles[M($"Right {f} Spread")] = 0f;
+                    }
+
+                    for (int j = 1; j <= 3; j++) pose.muscles[M($"Right Thumb {j} Stretched")] = v;
+                    pose.muscles[M("Right Thumb Spread")] = 0f;
+                    poser.SetHumanPose(ref pose);
+                    hips.localPosition = hipPos;
+                    hips.localRotation = hipRot;
+                    poser.Dispose();
+
+                    Vector3 c = hand.position + (a.GetBoneTransform(HumanBodyBones.RightMiddleProximal).position - hand.position) * 1.2f;
+                    Size(700, 700);
+                    string tag = v > 0.5f ? "p1" : v < -0.5f ? "m1" : "0";
+                    Look(c + Vector3.right * 0.25f, c, Vector3.up, 0f, 30f);
+                    Shoot($"fingers_{crew}_{tag}_top");
+                    Object.DestroyImmediate(go);
+                    go = null;
+                }
+            }
+        }
+
         /// <summary>The first-person rig as FirstPersonView builds it, posed with the item at its view pose.</summary>
         private static void RenderFirstPerson(ItemId id)
         {
@@ -344,8 +456,14 @@ namespace HullBreach.Editor
             held.transform.localRotation = Quaternion.Euler(held.Def.ViewEuler);
             arms.Held = held;
             arms.HandWeight = 1f;
-            a.Update(0f);
-            arms.Solve();
+            // a few frames the way the game runs them (animate, then CrewBody's pass), so anything
+            // a solve leaves behind for the next frame shows up here too
+            for (int f = 0; f < 4; f++)
+            {
+                a.Update(1f / 60f);
+                arms.Solve();
+            }
+
             LogBody($"fp {id}", arms, held);
 
             Size(1280, 720);
@@ -400,7 +518,12 @@ namespace HullBreach.Editor
             held.transform.SetPositionAndRotation(shoulder + held.Def.HoldPos, Quaternion.Euler(held.Def.HoldEuler));
             crew.Held = held;
             crew.HandWeight = 1f;
-            crew.Solve();
+            for (int f = 0; f < 4; f++)
+            {
+                a.Update(1f / 60f);
+                crew.Solve();
+            }
+
             LogBody($"tp {id}", crew, held);
 
             Size(900, 900);
