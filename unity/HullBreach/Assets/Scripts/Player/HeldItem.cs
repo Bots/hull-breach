@@ -116,6 +116,31 @@ namespace HullBreach.Player
             if (_flashFx != null) _flashFx.Emit(1);
         }
 
+        /// <summary>Draws this gun's laser bolt from the muzzle to where the shot landed.</summary>
+        public void Bolt(Vector3 end)
+        {
+            if (_view == View.Shadow || Def == null || Def.Kind != ItemKind.Gun)
+            {
+                return;
+            }
+
+            bool heavy = Def.Ammo == AmmoType.Rifle;
+            ItemEffects.Bolt(MuzzlePosition, end, Def.Bolt, heavy ? 0.05f : 0.03f, heavy ? 0.28f : 0.15f);
+        }
+
+        private bool _hidden;
+
+        /// <summary>Hides the model (not its lights or particles), e.g. while looking down the rifle scope.</summary>
+        public void SetHidden(bool hidden)
+        {
+            if (hidden == _hidden) return;
+            _hidden = hidden;
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is not ParticleSystemRenderer) r.enabled = !hidden;
+            }
+        }
+
         public void SetLight(bool on)
         {
             if (_beam != null && _beam.enabled != on && _view != View.Shadow)

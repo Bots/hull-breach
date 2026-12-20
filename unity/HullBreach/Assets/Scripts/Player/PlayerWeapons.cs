@@ -189,11 +189,15 @@ namespace HullBreach.Player
             float spread = Aiming ? def.Spread * 0.25f : def.Spread;
             Vector2 jitter = Random.insideUnitCircle * Mathf.Tan(spread * Mathf.Deg2Rad);
             Vector3 dir = (ray.direction + Quaternion.LookRotation(ray.direction) * new Vector3(jitter.x, jitter.y, 0f)).normalized;
+            Vector3 end = ray.origin + dir * def.Range;
             if (FirstHit(ray.origin, dir, def.Range, out RaycastHit hit))
             {
                 Hurt(hit, def, dir);
                 Rpc_Impact(hit.point, hit.normal, (byte)(Soft(hit.collider) ? 3 : 0));
+                end = hit.point;
             }
+
+            Rpc_Shot(end);
         }
 
         private void StartReload(ItemDef def)
@@ -355,6 +359,12 @@ namespace HullBreach.Player
 
         [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
         private void Rpc_Impact(Vector3 point, Vector3 normal, byte kind) => Impact?.Invoke(point, normal, kind);
+
+        /// <summary>A gun went off and its bolt ended here, on every peer. The views draw the bolt from their own muzzle.</summary>
+        public event System.Action<Vector3> ShotLanded;
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        private void Rpc_Shot(Vector3 end) => ShotLanded?.Invoke(end);
 
         [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
         private void Rpc_DryFire() => ItemEffects.Sound("dry_fire", AimRay().origin, 0.8f, 8f);

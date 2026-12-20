@@ -82,6 +82,7 @@ namespace HullBreach.Player
             }
 
             _local = this;
+            if (_weapons != null) _weapons.ShotLanded += OnShotLanded;
             PlayerHealth.LocalHit -= OnLocalHit;
             PlayerHealth.LocalHit += OnLocalHit;
             PauseMenu.Ensure();
@@ -122,8 +123,15 @@ namespace HullBreach.Player
             _equips = _weapons != null ? _weapons.EquipCount : 0;
         }
 
+        private void OnShotLanded(Vector3 end)
+        {
+            if (_held != null) _held.Bolt(end);
+        }
+
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            if (_weapons != null) _weapons.ShotLanded -= OnShotLanded;
+            Scope = 0f;
             if (_local == this)
             {
                 _local = null;
@@ -244,14 +252,22 @@ namespace HullBreach.Player
             }
         }
 
+        /// <summary>0..1, how far the local player is looking through the rifle scope (the HUD draws the scope over it).</summary>
+        public static float Scope { get; private set; }
+
         private void Pose(float dt)
         {
+            Scope = 0f;
             if (_held == null)
             {
                 return;
             }
 
             ItemDef d = _held.Def;
+            // the rifle's scope lens is solid in the model, so near the end of aiming in the view swaps
+            // to a zoomed scope picture and the rifle itself is hidden
+            Scope = d.Id == ItemId.Rifle ? Mathf.InverseLerp(0.75f, 1f, _ads) : 0f;
+            _held.SetHidden(Scope > 0.5f);
             Vector3 pos = d.ViewPos;
             Quaternion rot = Quaternion.Euler(d.ViewEuler);
 
@@ -336,7 +352,7 @@ namespace HullBreach.Player
                 _baseFov = fov;
             }
 
-            float zoom = _held != null && _held.Def.Kind == ItemKind.Gun ? (_held.Def.Id == ItemId.Rifle ? 0.55f : 0.8f) : 1f;
+            float zoom = _held != null && _held.Def.Kind == ItemKind.Gun ? (_held.Def.Id == ItemId.Rifle ? Mathf.Lerp(0.55f, 0.28f, Scope) : 0.8f) : 1f;
             _cam.fieldOfView = _baseFov * Mathf.Lerp(1f, zoom, Mathf.SmoothStep(0f, 1f, _ads));
 
             // down on the deck: the view slumps over to one side

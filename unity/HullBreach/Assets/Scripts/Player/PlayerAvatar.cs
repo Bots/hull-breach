@@ -63,8 +63,19 @@ namespace HullBreach.Player
             }
 
             _lastPos = transform.position;
+            if (_weapons != null && !HasInputAuthority) _weapons.ShotLanded += OnShotLanded;
             _shots = _weapons != null ? _weapons.ShotCount : 0;
             _swings = _weapons != null ? _weapons.SwingCount : 0;
+        }
+
+        private void OnShotLanded(Vector3 end)
+        {
+            if (_held != null) _held.Bolt(end);
+        }
+
+        private void OnDestroy()
+        {
+            if (_weapons != null) _weapons.ShotLanded -= OnShotLanded;
         }
 
         private void LateUpdate()

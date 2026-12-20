@@ -179,19 +179,6 @@ def metal_footstep(variant):
 # --- Weapons and items ---------------------------------------------------
 # Written to Assets/Resources/Sfx so the item code can load them by name.
 
-def gunshot(heavy):
-    """A shot inside a steel hull: a hard crack, a low body thump, then the room ringing it back."""
-    s = 1.6 if heavy else 1.1
-    t = t_axis(s)
-    crack = shaped_noise(s, 1200, 12000, tilt=-1.0) * decay(t, 0.006 if heavy else 0.004)
-    body = shaped_noise(s, 60, 900, tilt=-4.0) * decay(t, 0.06 if heavy else 0.04)
-    thump = np.sin(2 * np.pi * (55 if heavy else 85) * t * (1 - 0.3 * t)) * decay(t, 0.08 if heavy else 0.05)
-    tail = shaped_noise(s, 150, 3000, tilt=-3.5) * decay(t, 0.45 if heavy else 0.3) * 0.25
-    ring = sum(np.sin(2 * np.pi * f * t) * decay(t, 0.35) for f in (410, 1130, 2270)) * 0.02
-    attack = np.minimum(1, t / 0.0005)
-    return normalize((1.0 * crack + 0.9 * body + 0.8 * thump + tail + ring) * attack, -1.0)
-
-
 def dry_click():
     """Hammer falling on an empty chamber."""
     s = 0.25
@@ -199,20 +186,6 @@ def dry_click():
     tick = shaped_noise(s, 2500, 9000, tilt=-1.0) * decay(t, 0.0025)
     tock = shaped_noise(s, 600, 3000, tilt=-2.0) * decay(np.maximum(t - 0.03, 0), 0.004) * (t > 0.03)
     return normalize(tick + 0.7 * tock, -6.0)
-
-
-def reload_sound(heavy):
-    """Magazine out, magazine in, slide or bolt racked."""
-    s = 1.6 if heavy else 1.2
-    t = t_axis(s)
-    out = np.zeros_like(t)
-    hits = [(0.05, 0.6), (0.55, 1.0), (0.95 if not heavy else 1.15, 0.9), (1.05 if not heavy else 1.3, 0.7)]
-    for at, amp in hits:
-        tt = np.maximum(t - at, 0)
-        gate = t >= at
-        out += amp * gate * (shaped_noise(s, 1500, 8000, tilt=-1.5) * decay(tt, 0.006)
-                             + 0.4 * np.sin(2 * np.pi * rng.uniform(700, 1400) * tt) * decay(tt, 0.02))
-    return normalize(out, -4.0)
 
 
 def swing():
@@ -279,11 +252,7 @@ def pickup():
 
 
 def weapons():
-    write_ogg(gunshot(False), "../Resources/Sfx/pistol_shot.ogg")
-    write_ogg(gunshot(True), "../Resources/Sfx/rifle_shot.ogg")
     write_ogg(dry_click(), "../Resources/Sfx/dry_fire.ogg")
-    write_ogg(reload_sound(False), "../Resources/Sfx/reload_pistol.ogg")
-    write_ogg(reload_sound(True), "../Resources/Sfx/reload_rifle.ogg")
     write_ogg(swing(), "../Resources/Sfx/swing.ogg")
     for v in range(1, 4):
         write_ogg(clang(v), f"../Resources/Sfx/clang_{v:02d}.ogg")

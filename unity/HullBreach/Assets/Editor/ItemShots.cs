@@ -19,7 +19,7 @@ namespace HullBreach.Editor
     {
         private static readonly string[] RawModels =
         {
-            "crowbar_01", "service_pistol", "bolt_action_rifle_7_62", "sledgehammer_01",
+            "crowbar_01", "laser_pistol", "laser_rifle", "sledgehammer_01",
             "propane_torch", "pastic_torch_6v", "stick_grenade", "ammo_box",
         };
 
@@ -158,14 +158,15 @@ namespace HullBreach.Editor
         /// <summary>The raw model, its pivot at the origin, seen from the side (+X), the top and the front (+Z).</summary>
         private static void RenderRaw(string model)
         {
-            var src = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/ThirdParty/PolyHaven/Models/{model}/{model}_1k.fbx");
+            GameObject src = model.StartsWith("laser_") ? SketchfabModels.Prefab(model)
+                : AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/ThirdParty/PolyHaven/Models/{model}/{model}_1k.fbx") != null ? ThirdPartyProps.Prefab(model) : null;
             if (src == null)
             {
                 Debug.LogWarning($"[ItemShots] no {model}");
                 return;
             }
 
-            GameObject inst = Object.Instantiate(ThirdPartyProps.Prefab(model));
+            GameObject inst = Object.Instantiate(src);
             Bounds b = ThirdPartyProps.Bounds(inst);
             float r = Mathf.Max(b.extents.x, b.extents.y, b.extents.z) * 1.25f;
             GameObject rods = Rods(r * 1.1f);

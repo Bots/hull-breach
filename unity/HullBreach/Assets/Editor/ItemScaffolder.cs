@@ -49,10 +49,9 @@ namespace HullBreach.Editor
         private static readonly Spec[] Specs =
         {
             S("Crowbar", "crowbar_01", PY, PZ, new Vector3(0.5f, 0.5f, 0.1f)),
-            S("Pistol", "service_pistol", NX, PY, new Vector3(0.5f, 0.3f, 0.2f), new Vector3(0.38f, 0.22f, 0.24f), new Vector3(0.5f, 0.86f, 1f),
-                new[] { "service_pistol_pistol_b", "service_pistol_slide_b", "service_pistol_hammer_b", "service_pistol_trigger_b", "service_pistol_bullet", "service_pistol_magazine_empty", "service_pistol_magazine_loaded" }),
-            S("Rifle", "bolt_action_rifle_7_62", NX, PY, new Vector3(0.5f, 0.32f, 0.3f), new Vector3(0.5f, 0.45f, 0.56f), new Vector3(0.5f, 0.78f, 1f),
-                new[] { "bolt_action_rifle_7_62_bolt_b", "bolt_action_rifle_7_62_bullet_54mm" }),
+            // the laser guns come from Sketchfab via tools/import_glb.py (see SketchfabModels)
+            S("Pistol", "laser_pistol", PZ, PY, new Vector3(0.5f, 0.33f, 0.2f), new Vector3(0.38f, 0.22f, 0.24f), new Vector3(0.5f, 0.75f, 1f)),
+            S("Rifle", "laser_rifle", PX, PY, new Vector3(0.5f, 0.2f, 0.27f), new Vector3(0.5f, 0.17f, 0.6f), new Vector3(0.5f, 0.58f, 1f)),
             S("Sledgehammer", "sledgehammer_01", PY, PX, new Vector3(0.5f, 0.5f, 0.08f), new Vector3(0.5f, 0.5f, 0.34f)),
             S("Cutter", "propane_torch", PY, NX, new Vector3(0.5f, 0.6f, 0.3f), null, new Vector3(0.5f, 0.15f, 1f)),
             S("Flashlight", "pastic_torch_6v", PZ, PY, new Vector3(0.5f, 0.88f, 0.42f), null, new Vector3(0.5f, 0.5f, 1f)),
@@ -92,7 +91,7 @@ namespace HullBreach.Editor
 
         private static void BuildItem(Spec s)
         {
-            GameObject src = ThirdPartyProps.Prefab(s.Model);
+            GameObject src = s.Model.StartsWith("laser_") ? SketchfabModels.Prefab(s.Model) : ThirdPartyProps.Prefab(s.Model);
             if (src == null)
             {
                 Debug.LogError($"ItemScaffolder: no model {s.Model}");
@@ -133,8 +132,10 @@ namespace HullBreach.Editor
             switch (s.Name)
             {
                 case "Pistol":
+                    LaserFlash(muzzle, ItemCatalog.Get(ItemId.Pistol).Bolt);
+                    break;
                 case "Rifle":
-                    MuzzleFlash(muzzle);
+                    LaserFlash(muzzle, ItemCatalog.Get(ItemId.Rifle).Bolt);
                     break;
                 case "Flashlight":
                     Beam(muzzle);
@@ -231,15 +232,16 @@ namespace HullBreach.Editor
             return l;
         }
 
-        private static void MuzzleFlash(Transform muzzle)
+        /// <summary>A coloured glow at the emitter when a laser fires (the bolt itself is ItemEffects.Bolt).</summary>
+        private static void LaserFlash(Transform muzzle, Color color)
         {
             if (muzzle == null) return;
-            AddLight(muzzle, "Flash", LightType.Point, new Color(1f, 0.72f, 0.4f), 2400f, 6f);
-            ParticleSystem ps = Particles(muzzle, "FlashFx", Additive("MuzzleFlash", new Color(1f, 0.62f, 0.25f)));
+            AddLight(muzzle, "Flash", LightType.Point, color, 80f, 2.5f); // dim: it sits right next to your own hands
+            ParticleSystem ps = Particles(muzzle, "FlashFx", Additive($"LaserFlash_{muzzle.parent.name}", color));
             ParticleSystem.MainModule main = ps.main;
-            main.startLifetime = 0.04f;
+            main.startLifetime = 0.05f;
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.14f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.07f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
         }
@@ -364,6 +366,7 @@ namespace HullBreach.Editor
 
             DecalMat("BulletHole", HoleTexture(), 0.9f);
             DecalMat("Scorch", ScorchTexture(), 0.75f);
+            LaserBoltMat();
         }
 
         private static ParticleSystem Burst(Transform parent, string name, Material m, int count, float lifeMin, float lifeMax,
@@ -416,6 +419,28 @@ namespace HullBreach.Editor
             m.SetFloat("_EnableFogOnTransparent", 1f);
             HDMaterial.ValidateMaterial(m);
             return Save(m, $"{FxDir}/ExplosionSmoke.mat");
+        }
+
+        /// <summary>Additive unlit for the laser bolt lines: a hot core with soft edges across the width. Colour comes per shot.</summary>
+        private static void LaserBoltMat()
+        {
+            Texture2D tex = Texture("fx_laser_bolt", 64, (u, v, rnd) =>
+            {
+                float a = Mathf.Abs(v);
+                float core = Mathf.Clamp01(1f - a / 0.25f);
+                float glow = Mathf.Pow(Mathf.Clamp01(1f - a), 2.5f);
+                float c = Mathf.Max(core, glow * 0.6f);
+                return new Color(Mathf.Lerp(c, 1f, core), Mathf.Lerp(c, 1f, core), Mathf.Lerp(c, 1f, core), c);
+            });
+            var m = new Material(Shader.Find("HDRP/Unlit")) { name = "LaserBolt" };
+            m.SetTexture("_UnlitColorMap", tex);
+            m.SetColor("_UnlitColor", Color.white);
+            m.SetFloat("_SurfaceType", 1f);
+            m.SetFloat("_BlendMode", 1f);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_DoubleSidedEnable", 1f);
+            HDMaterial.ValidateMaterial(m);
+            Save(m, $"{FxDir}/LaserBolt.mat");
         }
 
         private static void DecalMat(string name, Texture2D tex, float opacity)

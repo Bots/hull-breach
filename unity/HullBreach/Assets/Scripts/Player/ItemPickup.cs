@@ -6,7 +6,7 @@ namespace HullBreach.Player
 {
     /// <summary>
     /// Something lying on the ship you can take with E: a weapon, a tool, a charge or a box of
-    /// rounds. Spawned by <see cref="PickupSpawner"/> on the master client, which owns it. Taking it
+    /// power cells. Spawned by <see cref="PickupSpawner"/> on the master client, which owns it. Taking it
     /// asks the owner, the first request wins, and the winner's own inventory adds it.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
@@ -91,7 +91,7 @@ namespace HullBreach.Player
         {
             if (Item == ItemId.None)
             {
-                return $"Take {(Ammo == AmmoType.Rifle ? "rifle" : "pistol")} rounds ({Amount})";
+                return $"Take {(Ammo == AmmoType.Rifle ? "rifle" : "pistol")} cells ({Amount})";
             }
 
             return "Take " + ItemCatalog.Get(Item)?.Name;
