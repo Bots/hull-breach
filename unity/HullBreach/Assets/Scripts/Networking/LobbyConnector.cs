@@ -36,6 +36,9 @@ namespace HullBreach.Networking
 
         public string CurrentRoomCode { get; private set; }
 
+        /// <summary>This peer's runner, once it's started or adopted one. Null before that.</summary>
+        public NetworkRunner Runner => _runner;
+
         private void Awake()
         {
             // Phase 7: the crew came back from a dive. The session is still up; this Lobby scene is
@@ -75,26 +78,44 @@ namespace HullBreach.Networking
 
             // The room's LobbyManager rides through the dive (spawned DontDestroyOnLoad). If it's gone
             // anyway, say the host lost it, the host puts a new one up after giving replication a moment.
-            await Task.Delay(400);
-            if (this != null && _runner != null && _runner.IsRunning && _runner.IsSceneAuthority
-                && LobbyManager.Instance == null && _lobbyManagerPrefab != null)
-            {
-                try
-                {
-                    await _runner.SpawnAsync(_lobbyManagerPrefab, flags: NetworkSpawnFlags.DontDestroyOnLoad);
-                    Debug.Log("[LobbyConnector] Respawned the LobbyManager for the returning crew.");
-                }
-                catch (System.Exception e)
-                {
-                    Debug.LogError($"{nameof(LobbyConnector)}: exception while respawning {nameof(LobbyManager)}: {e}");
-                }
-            }
+            await EnsureLobbyManager(400, "the returning crew");
 
             if (this != null)
             {
                 RoomJoined?.Invoke(CurrentRoomCode);
             }
         }
+
+        /// <summary>
+        /// Puts a LobbyManager up if this peer is scene authority and the session hasn't got one,
+        /// after giving replication (or a master client handover) a moment to deliver it first.
+        /// </summary>
+        private async Task EnsureLobbyManager(int delayMs, string why)
+        {
+            await Task.Delay(delayMs);
+            if (this == null || _runner == null || !_runner.IsRunning || !_runner.IsSceneAuthority
+                || LobbyManager.For(_runner) != null || _lobbyManagerPrefab == null || _respawning)
+            {
+                return;
+            }
+
+            _respawning = true;
+            try
+            {
+                await _runner.SpawnAsync(_lobbyManagerPrefab, flags: NetworkSpawnFlags.DontDestroyOnLoad);
+                Debug.Log($"[LobbyConnector] Respawned the LobbyManager for {why}.");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"{nameof(LobbyConnector)}: exception while respawning {nameof(LobbyManager)}: {e}");
+            }
+            finally
+            {
+                _respawning = false;
+            }
+        }
+
+        private bool _respawning;
 
         /// <summary>Generates a short room code and starts a new Shared-mode session under it.</summary>
         public Task CreateRoom()
@@ -205,7 +226,17 @@ namespace HullBreach.Networking
         // implementing the full interface.
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) { }
-        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) { }
+        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
+        {
+            // The LobbyManager is a master client object, so if the host just quit it should already
+            // be on its way over to the new master. Belt and braces: if it isn't there after a
+            // moment and we're the one running the room now, put a fresh one up.
+            Debug.Log($"[LobbyConnector] {player} left crew {CurrentRoomCode}. Local {runner.LocalPlayer}, scene authority {runner.IsSceneAuthority}, master {runner.IsSharedModeMasterClient}.");
+            if (runner == _runner)
+            {
+                _ = EnsureLobbyManager(1500, "the crew after the host left");
+            }
+        }
         public void OnInput(NetworkRunner runner, NetworkInput input) { }
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { }

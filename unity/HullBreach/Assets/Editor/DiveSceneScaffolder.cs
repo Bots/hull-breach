@@ -51,7 +51,7 @@ namespace HullBreach.Editor
             material.color = Color.red;
             renderer.sharedMaterial = material;
 
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             TestButtonProp prop = root.AddComponent<TestButtonProp>();
 
             var so = new SerializedObject(prop);
@@ -83,7 +83,7 @@ namespace HullBreach.Editor
             renderer.sharedMaterial = material;
             BoxCollider blockingCollider = doorPanel.GetComponent<BoxCollider>();
 
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             Airlock airlock = root.AddComponent<Airlock>();
 
             var so = new SerializedObject(airlock);

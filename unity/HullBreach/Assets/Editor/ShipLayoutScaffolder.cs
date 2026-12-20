@@ -105,7 +105,7 @@ namespace HullBreach.Editor
             }
 
             GameObject root = new("ShipCondition");
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             root.AddComponent<ShipCondition>();
             PrefabUtility.SaveAsPrefabAsset(root, ShipConditionPrefabPath);
             Object.DestroyImmediate(root);
@@ -151,7 +151,7 @@ namespace HullBreach.Editor
             root.transform.localScale = new Vector3(0.6f, 0.6f, 0.3f);
             Renderer renderer = root.GetComponent<Renderer>();
             renderer.sharedMaterial = MakeMaterial(Color.red, emissiveIntensity: 4f);
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             TestButtonProp prop = root.AddComponent<TestButtonProp>();
             var so = new SerializedObject(prop);
             so.FindProperty("_renderer").objectReferenceValue = renderer;
@@ -179,7 +179,7 @@ namespace HullBreach.Editor
                 DressDoorPanel(doorPanel.transform, doorAccent);
             }
 
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             Airlock airlock = root.AddComponent<Airlock>();
 
             var so = new SerializedObject(airlock);
@@ -254,7 +254,7 @@ namespace HullBreach.Editor
         private static NetworkObject CreatePuzzleRoomPrefab()
         {
             GameObject root = new("ConfluxVentsRoom");
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             ConfluxVentsPuzzle puzzle = root.AddComponent<ConfluxVentsPuzzle>();
 
             GameObject console = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -311,7 +311,7 @@ namespace HullBreach.Editor
         private static NetworkObject CreateCipherLockRoomPrefab()
         {
             GameObject root = new("CipherLockRoom");
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             CipherLockPuzzle puzzle = root.AddComponent<CipherLockPuzzle>();
 
             GameObject display = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -375,7 +375,7 @@ namespace HullBreach.Editor
         private static NetworkObject CreateDeadMansSwitchRoomPrefab()
         {
             GameObject root = new("DeadMansSwitchRoom");
-            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkObject>().MasterOwned();
             DeadMansSwitchPuzzle puzzle = root.AddComponent<DeadMansSwitchPuzzle>();
 
             for (int i = 0; i < DeadMansSwitchPuzzle.PlateCount; i++)

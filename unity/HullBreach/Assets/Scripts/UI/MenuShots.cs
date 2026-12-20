@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using HullBreach.Networking;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -15,6 +16,21 @@ namespace HullBreach.UI
     {
         private string _dir;
         private string _joinFile; // joiner mode: wait for the host's crew code in this file
+
+        /// <summary>
+        /// -hbhostquit room|dive: the host quits (in the crew room once the joiner's ready, or part
+        /// way into the dive) and the joiner has to carry on alone: take the room over, ready up and
+        /// dive, or call itself back from the dive and go again.
+        /// </summary>
+        private static string HostQuit
+        {
+            get
+            {
+                string[] args = System.Environment.GetCommandLineArgs();
+                int i = System.Array.IndexOf(args, "-hbhostquit");
+                return i < 0 ? null : i + 1 < args.Length && !args[i + 1].StartsWith("-") ? args[i + 1] : "room";
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Init()
@@ -96,6 +112,19 @@ namespace HullBreach.UI
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Shot("05_room");
 
+            if (HostQuit == "room")
+            {
+                // wait for the joiner's ready light, ready up ourselves so there's a stale one to clear, then go
+                yield return Until(() => LobbyManager.Instance != null && LobbyManager.Instance.Runner.ActivePlayers
+                    .Any(p => p != LobbyManager.Instance.Runner.LocalPlayer && LobbyManager.Instance.IsReady(p)), 40f);
+                menu.ToggleReady();
+                yield return new WaitForSecondsRealtime(1.5f);
+                yield return Shot("05h_host_leaving");
+                Debug.Log($"[MenuShots] host quitting from the room, crew {Crew()}");
+                Application.Quit();
+                yield break;
+            }
+
             menu.ToggleReady();
             yield return new WaitForSecondsRealtime(1.5f);
             yield return Shot("06_room_ready");
@@ -120,6 +149,14 @@ namespace HullBreach.UI
                 {
                     yield return Until(() => HullBreach.Player.PlayerController.Local != null, 30f);
                     yield return new WaitForSecondsRealtime(4f);
+                }
+
+                if (HostQuit == "dive")
+                {
+                    yield return new WaitForSecondsRealtime(4f); // drones out, the joiner settled in
+                    Debug.Log($"[MenuShots] host quitting mid-dive, drones {HullBreach.AI.RepoDrone.All.Count(d => d != null && d.Object != null)}");
+                    Application.Quit();
+                    yield break;
                 }
 
                 // Phase 7: the host calls the crew back to the room, same session
@@ -163,11 +200,22 @@ namespace HullBreach.UI
             menu.ToggleReady();
             yield return new WaitForSecondsRealtime(1.5f);
             yield return Shot("j1_room_ready");
+            if (HostQuit == "room")
+            {
+                yield return JoinerAfterHostQuit(menu, inDive: false);
+                yield break;
+            }
             yield return Until(() => LoadingScreen.Visible, 60f);
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Shot("j2_loading");
             yield return Until(() => !LoadingScreen.Visible, 90f);
             yield return new WaitForSecondsRealtime(4f);
+            if (HostQuit == "dive")
+            {
+                yield return JoinerAfterHostQuit(menu, inDive: true);
+                yield break;
+            }
+
             bool quick = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-hbquickreturn") >= 0;
             if (DiveShots.Enabled || quick)
             {
@@ -187,6 +235,80 @@ namespace HullBreach.UI
             }
 
             Debug.Log("[MenuShots] joiner done");
+            Application.Quit();
+        }
+
+        /// <summary>
+        /// The host is quitting under us. Wait for it to go, check this peer picked the room up,
+        /// then prove it: from the room, stand down, ready again and dive; from a dive, use BACK TO
+        /// CREW ROOM ourselves first. Logs one HOST QUIT PASS/FAIL line for whoever's reading.
+        /// </summary>
+        private IEnumerator JoinerAfterHostQuit(MainMenuView menu, bool inDive)
+        {
+            var problems = new System.Collections.Generic.List<string>();
+            yield return Until(() => Crew() == 1 || (inDive && HullBreach.Player.PlayerController.Local != null
+                && System.Linq.Enumerable.Count(HullBreach.Player.PlayerController.Local.Runner.ActivePlayers) == 1), 90f);
+            yield return new WaitForSecondsRealtime(3f);
+            Fusion.NetworkRunner runner = LobbyManager.Instance != null ? LobbyManager.Instance.Runner
+                : HullBreach.Player.PlayerController.Local != null ? HullBreach.Player.PlayerController.Local.Runner : null;
+            Debug.Log($"[MenuShots] host gone: players {(runner != null ? runner.ActivePlayers.Count() : -1)}, master {runner?.IsSharedModeMasterClient}, " +
+                $"scene authority {runner?.IsSceneAuthority}, lobby {LobbyManager.Instance != null}, lobby authority {LobbyManager.Instance?.HasStateAuthority}, " +
+                $"drones {HullBreach.AI.RepoDrone.All.Count(d => d != null && d.Object != null && d.Object.IsValid)}");
+            if (runner == null || !runner.IsSceneAuthority) problems.Add("not scene authority after the host left");
+            if (LobbyManager.Instance == null || !LobbyManager.Instance.HasStateAuthority) problems.Add("no LobbyManager of our own after the host left");
+
+            if (inDive)
+            {
+                yield return Shot("jh1_dive_host_gone");
+                EndScreen.DevShow(true);
+                yield return new WaitForSecondsRealtime(1f);
+                yield return Shot("jh2_end_new_host");
+                if (!EndScreen.RegroupShown) problems.Add("no BACK TO CREW ROOM on the end screen");
+                LobbyManager.ReturnCrew(runner);
+                yield return Until(() => MainMenuView.Instance != null && MainMenuView.Instance.Current == MainMenuView.State.Room && !LoadingScreen.Visible, 60f);
+                yield return new WaitForSecondsRealtime(3f);
+                menu = MainMenuView.Instance;
+                if (menu == null || menu.Current != MainMenuView.State.Room) problems.Add("didn't get back to the room");
+                yield return Shot("jh3_back_in_room");
+                if (LobbyManager.Instance != null && !LobbyManager.Instance.IsReady(LobbyManager.Instance.Runner.LocalPlayer))
+                {
+                    menu?.ToggleReady();
+                }
+            }
+            else
+            {
+                yield return Shot("jh1_room_host_gone");
+                bool stillReady = LobbyManager.Instance != null && LobbyManager.Instance.IsReady(LobbyManager.Instance.Runner.LocalPlayer);
+                if (!stillReady) problems.Add("ready light lost in the handover");
+                menu.ToggleReady(); // stand down...
+                yield return new WaitForSecondsRealtime(1.2f);
+                if (LobbyManager.Instance != null && LobbyManager.Instance.IsReady(LobbyManager.Instance.Runner.LocalPlayer)) problems.Add("couldn't stand down");
+                menu.ToggleReady(); // ...and back up
+            }
+
+            yield return Until(() => LobbyManager.Instance != null && LobbyManager.Instance.CanStartDive, 15f);
+            yield return Shot("jh4_ready_to_dive");
+            Debug.Log($"[MenuShots] menu ui: {MainMenuView.Instance?.DebugUi()}");
+            if (LobbyManager.Instance == null || !LobbyManager.Instance.CanStartDive)
+            {
+                problems.Add("can't start a dive");
+            }
+            else
+            {
+                MainMenuView.Instance.StartDive();
+                yield return Until(() => LoadingScreen.Visible, 20f);
+                yield return Until(() => !LoadingScreen.Visible, 90f);
+                yield return Until(() => HullBreach.Player.PlayerController.Local != null, 30f);
+                yield return new WaitForSecondsRealtime(4f);
+                yield return Shot("jh5_solo_dive");
+                if (HullBreach.Player.PlayerController.Local == null) problems.Add("no avatar in the new dive");
+                Debug.Log($"[MenuShots] solo dive: drones {HullBreach.AI.RepoDrone.All.Count(d => d != null && d.Object != null && d.Object.IsValid)}, " +
+                    $"pickups {Object.FindObjectsByType<HullBreach.Player.ItemPickup>(FindObjectsSortMode.None).Length}");
+            }
+
+            Debug.Log(problems.Count == 0
+                ? $"[MenuShots] HOST QUIT ({(inDive ? "dive" : "room")}) PASS: took the crew over, readied and started a dive alone"
+                : $"[MenuShots] HOST QUIT ({(inDive ? "dive" : "room")}) FAIL: {string.Join("; ", problems)}");
             Application.Quit();
         }
 
