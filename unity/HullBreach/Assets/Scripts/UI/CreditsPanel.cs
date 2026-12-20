@@ -29,7 +29,8 @@ namespace HullBreach.UI
             ("CREW", new[]
             {
                 new Entry("Microsoft Rocketbox", "Microsoft  //  github.com/microsoft/Microsoft-Rocketbox", "MIT  //  Copyright (c) Microsoft Corporation",
-                    "The crew (Construction_Male_03, Construction_Female_01, Police_Male_02, Military_Female_01) and their idle, walk, run and crouch clips."),
+                    "The crew (Construction_Male_03, Construction_Female_01, Police_Male_02, Military_Female_01) and their idle, walk and run clips."),
+                new Entry("Universal Animation Library", "Quaternius  //  quaternius.com", "CC0", "Crouching, falling down, kneeling to revive and hit flinches."),
             }),
             ("SHIP AND PROPS", new[]
             {
