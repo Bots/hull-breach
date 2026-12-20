@@ -1,8 +1,7 @@
 # Third-party art
 
 Most assets in this folder are **CC0 (public domain)**, credited here anyway. The exceptions are
-marked: Rocketbox is MIT and the Gynoid 2000 is CC-BY 4.0, which **requires** the credit below
-to ship with the game.
+marked: Rocketbox is MIT (licence text in `Rocketbox/LICENSE.txt`).
 
 ## Poly Haven (https://polyhaven.com), CC0
 Textures (2K JPG), `PolyHaven/Textures/`:
@@ -32,21 +31,14 @@ Items and weapons, downloaded 2026-12-17:
   propane_torch, pastic_torch_6v, stick_grenade, ammo_box
 
 ## Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), MIT
-`Rocketbox/`: the idle, walk, run and crouch clips the crew plays, under `Rocketbox/Animations/`. The old crew
+`Rocketbox/`: the crew bodies (Construction_Male_03, Construction_Female_01, Police_Male_02, Military_Female_01,
+one per crew slot, downloaded 2026-12-20) and the idle, walk, run and crouch clips they play, under
+`Rocketbox/Animations/`. Changes: textures converted to PNG with HDRP mask maps (`tools/import_rocketbox.py`) and a
+slimmer-forearm copy of each mesh for the first-person arms (`Editor/CrewScaffolder.cs`). The older firefighter
 bodies (Fire_Female_02, Fire_Female_03, Fire_Male_04, Fire_Male_07) are still here but unused.
 Licence text in `Rocketbox/LICENSE.txt`.
 
 Downloaded 2026-12-17.
-
-## Gynoid 2000 Series by Loves_Art, CC-BY 4.0
-"Gynoid 2000 Series" (https://sketchfab.com/3d-models/gynoid-2000-series-56993f528d7041f9b734c0221f5dffe0)
-by Loves_Art (https://sketchfab.com/Loves_Art), licensed under Creative Commons Attribution 4.0
-(http://creativecommons.org/licenses/by/4.0/).
-
-`Gynoid2000/`: the crew body. Changes: textures cut to 2K, metallic and roughness packed into HDRP
-mask maps, the visor redone as dark tinted glass with glowing eyes in a colour per crew slot, a
-slimmer-forearm copy of the mesh for the first-person arms, and the armature's 100x scale baked out
-at build time (`Editor/CrewScaffolder.cs`). Downloaded 2026-12-17.
 
 ## ambientCG (https://ambientcg.com), CC0
 `AmbientCG/MetalWalkway013/`: MetalWalkway013 (2K JPG)

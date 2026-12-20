@@ -11,35 +11,35 @@ using UnityEngine.Rendering.HighDefinition;
 namespace HullBreach.Editor
 {
     /// <summary>
-    /// Builds the crew: the Gynoid 2000 body (Loves_Art, CC-BY, Assets/Art/ThirdParty/Gynoid2000)
-    /// with a different visor colour per crew slot, animated by the Microsoft Rocketbox locomotion
-    /// clips (MIT, Assets/Art/ThirdParty/Rocketbox) retargeted through Unity's humanoid rig. Writes
-    /// one prefab per slot to Resources/Crew, which PlayerAvatar spawns at runtime.
+    /// Builds the crew from Microsoft Rocketbox avatars (MIT, Assets/Art/ThirdParty/Rocketbox,
+    /// brought in by tools/import_rocketbox.py): one suit per crew slot, HDRP materials, the
+    /// Rocketbox locomotion clips on their own skeleton, full finger bones for the grips, and a
+    /// slim-forearm copy of each mesh for the first-person arms. Writes one prefab per slot to
+    /// Resources/Crew, which PlayerAvatar spawns at runtime.
     /// </summary>
     public static class CrewScaffolder
     {
         public const string Root = "Assets/Art/ThirdParty/Rocketbox";
         public const string ControllerPath = Root + "/CrewLocomotion.controller";
         public const string PrefabDir = "Assets/Resources/Crew";
-        public const string GynoidRoot = "Assets/Art/ThirdParty/Gynoid2000";
-        public const string GynoidFbx = GynoidRoot + "/Gynoid2000.fbx";
-        public const int CrewSlots = 4;
 
-        // standing height the body is scaled to, metres
-        private const float CrewHeight = 1.74f;
+        // crew slot -> suit, in join order
+        public static readonly string[] Suits = { "Construction_Male_03", "Construction_Female_01", "Police_Male_02", "Military_Female_01" };
+        public static int CrewSlots => Suits.Length;
 
         private static readonly string[] LoopClips = { "m_idle_neutral_01", "f_idle_neutral_01", "m_crouch_idle", "m_walk_neutral_01", "m_run_slow_01", "m_run_fast_01" };
+
+        private static string SuitFbx(string suit) => $"{Root}/{suit}/{suit}.fbx";
 
         [MenuItem("Tools/Hull Breach/Build Crew")]
         public static void Build()
         {
             ConfigureImports();
-            ConfigureGynoid();
             AnimatorController controller = BuildController();
             Directory.CreateDirectory(PrefabDir);
-            for (int i = 0; i < CrewSlots; i++)
+            for (int i = 0; i < Suits.Length; i++)
             {
-                BuildGynoidPrefab(i, controller);
+                BuildPrefab(i, Suits[i], controller);
             }
 
             AssetDatabase.SaveAssets();
@@ -48,9 +48,50 @@ namespace HullBreach.Editor
 
         // ---------------------------------------------------------------- import settings
 
-        /// <summary>The Rocketbox locomotion clips: humanoid, looping, in place.</summary>
+        /// <summary>The suits (humanoid, no animation) and the locomotion clips (humanoid, looping, in place).</summary>
         public static void ConfigureImports()
         {
+            foreach (string suit in Suits)
+            {
+                var mi = (ModelImporter)AssetImporter.GetAtPath(SuitFbx(suit));
+                if (mi == null)
+                {
+                    Debug.LogError($"[CrewScaffolder] missing {SuitFbx(suit)}, run tools/import_rocketbox.py");
+                    continue;
+                }
+
+                bool dirty = mi.animationType != ModelImporterAnimationType.Human || mi.importAnimation || mi.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                mi.animationType = ModelImporterAnimationType.Human;
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                mi.importAnimation = false;
+                mi.importBlendShapes = false;
+                mi.importCameras = false;
+                mi.importLights = false;
+                mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+                if (dirty)
+                {
+                    mi.SaveAndReimport();
+                }
+
+                foreach (string tex in Directory.GetFiles($"{Root}/{suit}/Textures", "*.png"))
+                {
+                    var ti = (TextureImporter)AssetImporter.GetAtPath(tex.Replace('\\', '/'));
+                    bool normal = tex.EndsWith("_normal.png"), mask = tex.EndsWith("_mask.png");
+                    TextureImporterType type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                    bool srgb = !normal && !mask;
+                    bool alpha = tex.Contains("_opacity_color");
+                    if (ti.textureType != type || ti.sRGBTexture != srgb || ti.maxTextureSize != 2048 || ti.alphaIsTransparency != alpha)
+                    {
+                        ti.textureType = type;
+                        ti.sRGBTexture = srgb;
+                        ti.maxTextureSize = 2048;
+                        ti.alphaIsTransparency = alpha;
+                        ti.SaveAndReimport();
+                    }
+                }
+            }
+
             foreach (string clip in LoopClips)
             {
                 string path = $"{Root}/Animations/{clip}.fbx";
@@ -155,67 +196,13 @@ namespace HullBreach.Editor
             return children;
         }
 
-        // ---------------------------------------------------------------- gynoid
+        // ---------------------------------------------------------------- materials and prefabs
 
-        public static void ConfigureGynoid()
+        private static Material SuitMaterial(string suit, string set)
         {
-            var mi = (ModelImporter)AssetImporter.GetAtPath(GynoidFbx);
-            bool dirty = mi.animationType != ModelImporterAnimationType.Human || mi.importAnimation || mi.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription;
-            mi.animationType = ModelImporterAnimationType.Human;
-            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            mi.importAnimation = false;
-            mi.importBlendShapes = false;
-            mi.importCameras = false;
-            mi.importLights = false;
-            mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
-            mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
-            if (dirty)
-            {
-                mi.SaveAndReimport();
-            }
-
-            // scale the body to crew height, measured from the head top bone in the bind pose
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(GynoidFbx);
-            var inst = (GameObject)Object.Instantiate(model);
-            float top = 0f;
-            foreach (Transform t in inst.GetComponentsInChildren<Transform>())
-            {
-                top = Mathf.Max(top, t.position.y);
-            }
-
-            Object.DestroyImmediate(inst);
-            if (top > 0.01f && Mathf.Abs(top - CrewHeight) > 0.01f)
-            {
-                mi.globalScale *= CrewHeight / top;
-                mi.SaveAndReimport();
-                Debug.Log($"[CrewScaffolder] gynoid was {top:F3} m tall, globalScale now {mi.globalScale:F4}");
-            }
-
-            foreach (string tex in Directory.GetFiles($"{GynoidRoot}/Textures", "*.png"))
-            {
-                var ti = (TextureImporter)AssetImporter.GetAtPath(tex.Replace('\\', '/'));
-                bool normal = tex.EndsWith("_normal.png"), mask = tex.EndsWith("_mask.png");
-                TextureImporterType type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                bool srgb = !normal && !mask;
-                if (ti.textureType != type || ti.sRGBTexture != srgb || ti.maxTextureSize != 2048)
-                {
-                    ti.textureType = type;
-                    ti.sRGBTexture = srgb;
-                    ti.maxTextureSize = 2048;
-                    ti.SaveAndReimport();
-                }
-            }
-        }
-
-        private static Texture2D GynoidTex(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{GynoidRoot}/Textures/{name}.png");
-
-        /// <summary>white panels, black joints, glass visor (its colour map has the eyes; glass_emit_* is what glows).</summary>
-        private static Material GynoidMaterial(string set, int slot)
-        {
-            string dir = $"{GynoidRoot}/Materials";
+            string dir = $"{Root}/{suit}/Materials";
             Directory.CreateDirectory(dir);
-            string file = set == "glass" ? $"glass_{slot}" : set;
-            string path = $"{dir}/{file}.mat";
+            string path = $"{dir}/{set}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
             {
@@ -223,23 +210,21 @@ namespace HullBreach.Editor
                 AssetDatabase.CreateAsset(mat, path);
             }
 
-            Texture2D color = GynoidTex(set == "glass" ? $"glass_color_{slot}" : $"{set}_color");
-            mat.SetTexture("_BaseColorMap", color);
+            string tex = $"{Root}/{suit}/Textures/{set}";
+            mat.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(tex + "_color.png"));
             mat.SetColor("_BaseColor", Color.white);
-            mat.SetTexture("_NormalMap", GynoidTex($"{set}_normal"));
+            mat.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>(tex + "_normal.png"));
             mat.SetFloat("_NormalScale", 1f);
-            mat.SetTexture("_MaskMap", GynoidTex($"{set}_mask"));
+            mat.SetTexture("_MaskMap", AssetDatabase.LoadAssetAtPath<Texture2D>(tex + "_mask.png"));
             mat.SetFloat("_MetallicRemapMax", 1f);
             mat.SetFloat("_SmoothnessRemapMin", 0f);
             mat.SetFloat("_SmoothnessRemapMax", 1f);
-            if (set == "glass")
+            if (set.EndsWith("_opacity"))
             {
-                // dark tinted glass: the eyes glow and the rest only faintly, so the visor doesn't
-                // read as a bare face from across a room
-                mat.SetTexture("_EmissiveColorMap", GynoidTex($"glass_emit_{slot}"));
-                mat.SetColor("_EmissiveColor", Color.white * 40f);
-                mat.SetFloat("_SmoothnessRemapMin", 0.85f);
-                mat.SetFloat("_SmoothnessRemapMax", 0.95f);
+                // eyelashes, hair strands and strap edges: cut out on the colour map's alpha
+                mat.SetFloat("_AlphaCutoffEnable", 1f);
+                mat.SetFloat("_AlphaCutoff", 0.4f);
+                mat.SetFloat("_DoubleSidedEnable", 1f);
             }
 
             HDMaterial.ValidateMaterial(mat);
@@ -248,106 +233,61 @@ namespace HullBreach.Editor
         }
 
         /// <summary>
-        /// The FBX came out of Blender with a 100x scale on its Armature node and the bones in
-        /// centimetre-sized local units under it. Humanoid animation writes metres into the hips and
-        /// blows the body up 100x, so: take the scale off the armature, put every bone back where it
-        /// was in world space, rescale the mesh's bind poses to match, and build a humanoid avatar
-        /// from the fixed skeleton. Mesh and avatar are saved next to the FBX and shared by every slot.
+        /// The first-person copy of one skinned mesh: forearms slimmed toward their bone, since the
+        /// camera sits right above them. Each vertex moves in by how much it's skinned to a forearm.
+        /// Null when the mesh has no forearm skin (head, helmet).
         /// </summary>
-        private static void NormalizeGynoid(GameObject inst, bool save)
+        private static Mesh BuildArmsMesh(SkinnedMeshRenderer smr, Transform leftLower, Transform rightLower, string path, float elbowGirth = 0.85f, float wristGirth = 0.6f)
         {
-            Transform armature = inst.transform.Find("Armature");
-            var smr = inst.GetComponentInChildren<SkinnedMeshRenderer>();
-            if (armature == null || smr == null || Mathf.Approximately(armature.localScale.x, 1f))
-            {
-                return;
-            }
-
-            Transform[] all = armature.GetComponentsInChildren<Transform>();
-            var pos = all.Select(t => t.position).ToArray();
-            var rot = all.Select(t => t.rotation).ToArray();
-            var scaleBefore = smr.bones.Select(b => b.lossyScale.x).ToArray();
-            armature.localScale = Vector3.one;
-            for (int i = 1; i < all.Length; i++)
-            {
-                all[i].SetPositionAndRotation(pos[i], rot[i]);
-            }
-
-            string meshPath = $"{GynoidRoot}/Gynoid2000_mesh.asset";
-            string avatarPath = $"{GynoidRoot}/Gynoid2000_avatar.asset";
-            if (save)
-            {
-                Mesh mesh = Object.Instantiate(smr.sharedMesh);
-                mesh.name = "Gynoid2000";
-                Matrix4x4[] bind = mesh.bindposes;
-                for (int i = 0; i < bind.Length; i++)
-                {
-                    float k = scaleBefore[i] / smr.bones[i].lossyScale.x;
-                    bind[i] = Matrix4x4.Scale(Vector3.one * k) * bind[i];
-                }
-
-                mesh.bindposes = bind;
-                AssetDatabase.DeleteAsset(meshPath);
-                AssetDatabase.CreateAsset(mesh, meshPath);
-
-                var mi = (ModelImporter)AssetImporter.GetAtPath(GynoidFbx);
-                HumanDescription hd = mi.humanDescription;
-                hd.skeleton = inst.GetComponentsInChildren<Transform>().Select(t => new SkeletonBone
-                {
-                    name = t.name,
-                    position = t.localPosition,
-                    rotation = t.localRotation,
-                    scale = t.localScale,
-                }).ToArray();
-                Avatar avatar = AvatarBuilder.BuildHumanAvatar(inst, hd);
-                avatar.name = "Gynoid2000";
-                Debug.Log($"[CrewScaffolder] gynoid avatar human {avatar.isHuman} valid {avatar.isValid}");
-                AssetDatabase.DeleteAsset(avatarPath);
-                AssetDatabase.CreateAsset(avatar, avatarPath);
-            }
-
-            smr.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
-            if (save)
-            {
-                BuildArmsMesh(smr);
-            }
-        }
-
-        private const string ArmsMeshPath = GynoidRoot + "/Gynoid2000_arms_mesh.asset";
-
-        /// <summary>
-        /// The first-person copy of the body: forearms slimmed toward their bone, since the camera
-        /// sits right above them. Each vertex moves in by how much it's skinned to a forearm.
-        /// </summary>
-        private static void BuildArmsMesh(SkinnedMeshRenderer smr, float elbowGirth = 0.8f, float wristGirth = 0.42f)
-        {
-            Mesh mesh = Object.Instantiate(smr.sharedMesh);
-            mesh.name = "Gynoid2000_arms";
             Transform[] bones = smr.bones;
-            Matrix4x4[] bind = mesh.bindposes;
             var slim = new HashSet<int>();
             for (int i = 0; i < bones.Length; i++)
             {
-                if (bones[i].name is "mixamorig:LeftForeArm" or "mixamorig:RightForeArm")
+                if (bones[i] == leftLower || bones[i] == rightLower)
                 {
                     slim.Add(i);
                 }
             }
 
+            Mesh mesh = Object.Instantiate(smr.sharedMesh);
+            mesh.name = smr.sharedMesh.name + "_arms";
+            Matrix4x4[] bind = mesh.bindposes;
             Vector3[] v = mesh.vertices;
             BoneWeight[] w = mesh.boneWeights;
             (int bone, float weight)[] Weights(BoneWeight bw) => new[] { (bw.boneIndex0, bw.weight0), (bw.boneIndex1, bw.weight1), (bw.boneIndex2, bw.weight2), (bw.boneIndex3, bw.weight3) };
 
-            // how far along each forearm its skin runs (bone space +Y, elbow to wrist)
+            // which bone-space axis each forearm runs along (the one its skin spreads furthest on),
+            // and how far along it the skin reaches
+            var axis = new Dictionary<int, int>();
             var reach = new Dictionary<int, float>();
-            for (int k = 0; k < v.Length; k++)
+            foreach (int bone in slim)
             {
-                foreach ((int bone, float weight) in Weights(w[k]))
+                Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
+                for (int k = 0; k < v.Length; k++)
                 {
-                    if (weight < 0.5f || !slim.Contains(bone)) continue;
-                    float y = bind[bone].MultiplyPoint3x4(v[k]).y;
-                    reach[bone] = Mathf.Max(reach.TryGetValue(bone, out float r) ? r : 0f, y);
+                    if (Weights(w[k]).Any(x => x.bone == bone && x.weight >= 0.5f))
+                    {
+                        Vector3 b = bind[bone].MultiplyPoint3x4(v[k]);
+                        lo = Vector3.Min(lo, b);
+                        hi = Vector3.Max(hi, b);
+                    }
                 }
+
+                if (float.IsInfinity(lo.x))
+                {
+                    continue;
+                }
+
+                Vector3 size = hi - lo;
+                int a = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+                axis[bone] = a;
+                reach[bone] = Mathf.Max(Mathf.Abs(lo[a]), Mathf.Abs(hi[a]));
+            }
+
+            if (axis.Count == 0)
+            {
+                Object.DestroyImmediate(mesh);
+                return null;
             }
 
             for (int k = 0; k < v.Length; k++)
@@ -355,12 +295,11 @@ namespace HullBreach.Editor
                 Vector3 moved = v[k];
                 foreach ((int bone, float weight) in Weights(w[k]))
                 {
-                    if (weight <= 0f || !slim.Contains(bone)) continue;
-                    // bone space: the forearm runs along +Y, so pull x and z in, more toward the
-                    // wrist, where the camera looks straight at the end of the tube
+                    if (weight <= 0f || !axis.TryGetValue(bone, out int a)) continue;
                     Vector3 b = bind[bone].MultiplyPoint3x4(v[k]);
-                    float girth = Mathf.Lerp(elbowGirth, wristGirth, Mathf.Clamp01(b.y / reach[bone]));
-                    var thin = new Vector3(b.x * girth, b.y, b.z * girth);
+                    float girth = Mathf.Lerp(elbowGirth, wristGirth, Mathf.Clamp01(Mathf.Abs(b[a]) / reach[bone]));
+                    Vector3 thin = b * girth;
+                    thin[a] = b[a];
                     moved += (bind[bone].inverse.MultiplyPoint3x4(thin) - v[k]) * weight;
                 }
 
@@ -369,29 +308,27 @@ namespace HullBreach.Editor
 
             mesh.vertices = v;
             mesh.RecalculateBounds();
-            AssetDatabase.DeleteAsset(ArmsMeshPath);
-            AssetDatabase.CreateAsset(mesh, ArmsMeshPath);
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
         }
 
-        private static Avatar GynoidAvatar => AssetDatabase.LoadAssetAtPath<Avatar>($"{GynoidRoot}/Gynoid2000_avatar.asset");
-
-        private static void BuildGynoidPrefab(int index, AnimatorController controller)
+        private static void BuildPrefab(int index, string suit, AnimatorController controller)
         {
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(GynoidFbx);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(SuitFbx(suit));
             var inst = (GameObject)Object.Instantiate(model);
             inst.name = $"Crew_{index}";
-            Transform[] skeleton = inst.GetComponentsInChildren<Transform>();
-            NormalizeGynoid(inst, index == 0);
-            var fixedPos = skeleton.Select(t => t.localPosition).ToArray();
-            var fixedRot = skeleton.Select(t => t.localRotation).ToArray();
-            var fixedScale = skeleton.Select(t => t.localScale).ToArray();
+            string[] sets = Directory.GetFiles($"{Root}/{suit}/Textures", "*_color.png")
+                .Select(f => Path.GetFileName(f).Replace("_color.png", "")).ToArray();
+
             foreach (Renderer r in inst.GetComponentsInChildren<Renderer>())
             {
                 r.sharedMaterials = r.sharedMaterials.Select(slot =>
                 {
                     string n = slot == null ? "" : slot.name.ToLowerInvariant();
-                    string set = n.Contains("glass") ? "glass" : n.Contains("black") ? "black" : "white";
-                    return GynoidMaterial(set, index);
+                    string set = sets.FirstOrDefault(s => n.Contains(s.Substring(s.IndexOf('_') + 1)))
+                        ?? sets.FirstOrDefault(s => n.Contains(s)) ?? sets.First(s => s.EndsWith("_body"));
+                    return SuitMaterial(suit, set);
                 }).ToArray();
                 if (r is SkinnedMeshRenderer smr)
                 {
@@ -400,22 +337,29 @@ namespace HullBreach.Editor
             }
 
             var anim = inst.GetComponent<Animator>();
-            anim.avatar = GynoidAvatar;
             anim.runtimeAnimatorController = controller;
             anim.applyRootMotion = false;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             var body = inst.AddComponent<CrewBody>();
-            body.ArmsMesh = AssetDatabase.LoadAssetAtPath<Mesh>(ArmsMeshPath);
-            body.Female = true;
+            body.Female = suit.Contains("Female");
 
-            // assigning the avatar and controller re-binds the Animator, which puts part of the
-            // skeleton back to the FBX's own values: put the fixed skeleton back before saving
-            for (int i = 0; i < skeleton.Length; i++)
+            Transform leftLower = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm), rightLower = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var armsRenderers = new List<SkinnedMeshRenderer>();
+            var armsMeshes = new List<Mesh>();
+            foreach (SkinnedMeshRenderer smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
-                skeleton[i].localPosition = fixedPos[i];
-                skeleton[i].localRotation = fixedRot[i];
-                skeleton[i].localScale = fixedScale[i];
+                Mesh arms = BuildArmsMesh(smr, leftLower, rightLower, $"{Root}/{suit}/{suit}_{smr.name}_arms.asset");
+                if (arms != null)
+                {
+                    armsRenderers.Add(smr);
+                    armsMeshes.Add(arms);
+                }
             }
+
+            body.ArmsRenderers = armsRenderers.ToArray();
+            body.ArmsMeshes = armsMeshes.ToArray();
+            Debug.Log($"[CrewScaffolder] Crew_{index} = {suit}: {inst.GetComponentsInChildren<Renderer>().Length} renderers, " +
+                $"{armsMeshes.Count} slimmed for first person, human {anim.isHuman}, fingers {anim.GetBoneTransform(HumanBodyBones.RightIndexDistal) != null}");
 
             PrefabUtility.SaveAsPrefabAsset(inst, $"{PrefabDir}/Crew_{index}.prefab");
             Object.DestroyImmediate(inst);
@@ -427,38 +371,31 @@ namespace HullBreach.Editor
         public static void Inspect()
         {
             ConfigureImports();
-            ConfigureGynoid();
-            string suit = "Gynoid2000";
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(GynoidFbx);
-            var inst = (GameObject)Object.Instantiate(model);
-            var a = inst.GetComponent<Animator>();
-            Bounds b = new(inst.transform.position, Vector3.zero);
-            foreach (Renderer r in inst.GetComponentsInChildren<Renderer>())
+            foreach (string suit in Suits)
             {
-                b.Encapsulate(r.bounds);
-                Debug.Log($"[Inspect] renderer {r.name} {r.GetType().Name} mats [{string.Join(", ", r.sharedMaterials.Select(m => m == null ? "null" : m.name))}]");
-            }
-
-            void Walk(Transform t, int d)
-            {
-                Debug.Log($"[Inspect] node {new string(' ', d * 2)}{t.name} lp {t.localPosition:F3} le {t.localEulerAngles:F1} ls {t.localScale:F3}");
-                if (d < 3) foreach (Transform c in t) Walk(c, d + 1);
-            }
-
-            Walk(inst.transform, 0);
-            var mi = (ModelImporter)AssetImporter.GetAtPath(GynoidFbx);
-            Debug.Log($"[Inspect] importer globalScale {mi.globalScale} useFileScale {mi.useFileScale} fileScale {mi.fileScale} bakeAxis {mi.bakeAxisConversion}");
-            Debug.Log($"[Inspect] {suit} bounds {b.size:F2} min {b.min:F2} human {a?.avatar?.isHuman} valid {a?.avatar?.isValid}");
-            if (a != null && a.isHuman)
-            {
-                foreach (HumanBodyBones hb in new[] { HumanBodyBones.Hips, HumanBodyBones.Head, HumanBodyBones.RightHand, HumanBodyBones.LeftHand, HumanBodyBones.RightShoulder, HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightIndexProximal, HumanBodyBones.RightIndexDistal, HumanBodyBones.RightThumbProximal, HumanBodyBones.RightLittleProximal, HumanBodyBones.LeftMiddleProximal })
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(SuitFbx(suit));
+                var inst = (GameObject)Object.Instantiate(model);
+                var a = inst.GetComponent<Animator>();
+                Bounds b = new(inst.transform.position, Vector3.zero);
+                foreach (Renderer r in inst.GetComponentsInChildren<Renderer>())
                 {
-                    Transform t = a.GetBoneTransform(hb);
-                    Debug.Log($"[Inspect] bone {hb} -> {(t == null ? "none" : t.name + " at " + t.position.ToString("F2"))}");
+                    b.Encapsulate(r.bounds);
+                    Debug.Log($"[Inspect] {suit} renderer {r.name} {r.GetType().Name} mats [{string.Join(", ", r.sharedMaterials.Select(m => m == null ? "null" : m.name))}] verts {(r is SkinnedMeshRenderer s ? s.sharedMesh.vertexCount : 0)}");
                 }
+
+                Debug.Log($"[Inspect] {suit} bounds {b.size:F2} min {b.min:F2} human {a?.avatar?.isHuman} valid {a?.avatar?.isValid}");
+                if (a != null && a.isHuman)
+                {
+                    foreach (HumanBodyBones hb in new[] { HumanBodyBones.Hips, HumanBodyBones.Head, HumanBodyBones.RightHand, HumanBodyBones.RightLowerArm, HumanBodyBones.RightIndexProximal, HumanBodyBones.RightIndexDistal, HumanBodyBones.RightThumbProximal, HumanBodyBones.RightLittleProximal })
+                    {
+                        Transform t = a.GetBoneTransform(hb);
+                        Debug.Log($"[Inspect] {suit} bone {hb} -> {(t == null ? "none" : t.name + " at " + t.position.ToString("F2"))}");
+                    }
+                }
+
+                Object.DestroyImmediate(inst);
             }
 
-            Object.DestroyImmediate(inst);
             foreach (string clip in LoopClips)
             {
                 AnimationClip c = Clip(clip);

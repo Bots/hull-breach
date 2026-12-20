@@ -5,9 +5,8 @@ using UnityEngine.UIElements;
 namespace HullBreach.UI
 {
     /// <summary>
-    /// CREDITS on the main menu: the third-party art, sound and fonts the game ships with. The
-    /// Gynoid 2000 crew body is CC-BY 4.0, so its title, author, source, licence and what we
-    /// changed have to be shown in the game; the rest is credited because it's right to.
+    /// CREDITS on the main menu: the third-party art, sound and fonts the game ships with. Most
+    /// of it is CC0 or MIT and doesn't strictly need a credit; it's credited because it's right to.
     /// Keep in step with Assets/Art/ThirdParty/CREDITS.md and the LICENSE files under Assets/Audio.
     /// </summary>
     public class CreditsPanel
@@ -29,12 +28,8 @@ namespace HullBreach.UI
         {
             ("CREW", new[]
             {
-                new Entry("\"Gynoid 2000 Series\"", "Loves_Art  //  sketchfab.com/Loves_Art", "CC BY 4.0  //  creativecommons.org/licenses/by/4.0",
-                    "sketchfab.com/3d-models/gynoid-2000-series-56993f528d7041f9b734c0221f5dffe0\n" +
-                    "Changed for Hull Breach: textures resized and repacked, the visor recoloured per crew slot, " +
-                    "a slimmer-forearm copy of the mesh for the first-person arms, and the rig rescaled."),
-                new Entry("Microsoft Rocketbox animations", "Microsoft  //  github.com/microsoft/Microsoft-Rocketbox", "MIT  //  Copyright (c) Microsoft Corporation",
-                    "Idle, walk, run and crouch clips."),
+                new Entry("Microsoft Rocketbox", "Microsoft  //  github.com/microsoft/Microsoft-Rocketbox", "MIT  //  Copyright (c) Microsoft Corporation",
+                    "The crew (Construction_Male_03, Construction_Female_01, Police_Male_02, Military_Female_01) and their idle, walk, run and crouch clips."),
             }),
             ("SHIP AND PROPS", new[]
             {
