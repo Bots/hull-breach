@@ -6,8 +6,8 @@ using UnityEngine.Rendering.HighDefinition;
 namespace HullBreach.Player
 {
     /// <summary>
-    /// The visible and audible side of weapons, on every peer: impact sparks and bullet holes,
-    /// clangs, explosions. Assets come from Resources/Fx and Resources/Sfx (built by
+    /// The visible and audible side of weapons, on every peer: laser bolts, impact sparks and burn
+    /// marks, clangs, explosions. Assets come from Resources/Fx and Resources/Sfx (built by
     /// HullBreach.Editor.ItemScaffolder and tools/generate_audio.py). Everything is pooled.
     /// </summary>
     public static class ItemEffects
@@ -17,6 +17,8 @@ namespace HullBreach.Player
         private static readonly Dictionary<string, AudioClip> Clips = new();
         private static readonly Queue<DecalProjector> Holes = new();
         private static readonly List<ParticleSystem> Sparks = new();
+        private static readonly List<BoltLine> Bolts = new();
+        private static Material _boltMat;
         private static GameObject _sparkPrefab, _explosionPrefab, _root;
         private static Material _holeMat, _scorchMat;
         private static int _nextSpark;
@@ -36,6 +38,7 @@ namespace HullBreach.Player
                 Object.DontDestroyOnLoad(_root);
                 Sparks.Clear();
                 Holes.Clear();
+                Bolts.Clear();
             }
 
             return _root.transform;
@@ -72,7 +75,7 @@ namespace HullBreach.Player
             {
                 case 0:
                     Spark(point, normal, 1f);
-                    Hole(point, normal, false);
+                    Hole(point, normal, true, Random.Range(0.06f, 0.09f)); // laser burn
                     Sound("impact", point, 0.7f, 30f);
                     break;
                 case 1:
@@ -106,7 +109,41 @@ namespace HullBreach.Player
             ps.Emit(Mathf.RoundToInt(14 * amount));
         }
 
-        public static void Hole(Vector3 point, Vector3 normal, bool scorch)
+        /// <summary>
+        /// A laser bolt: a bright line from the muzzle to where the shot landed that thins and fades
+        /// out over <paramref name="life"/> seconds. Pooled line renderers, coloured per gun.
+        /// </summary>
+        public static void Bolt(Vector3 from, Vector3 to, Color color, float width, float life)
+        {
+            if (_boltMat == null)
+            {
+                _boltMat = Resources.Load<Material>("Fx/LaserBolt");
+                if (_boltMat == null) return;
+            }
+
+            BoltLine b = null;
+            foreach (BoltLine x in Bolts)
+            {
+                if (x != null && !x.isActiveAndEnabled) { b = x; break; }
+            }
+
+            if (b == null)
+            {
+                if (Bolts.Count >= 16) b = Bolts[0];
+                else
+                {
+                    var go = new GameObject("Bolt");
+                    go.transform.SetParent(Root(), false);
+                    b = go.AddComponent<BoltLine>();
+                    b.Init(_boltMat);
+                    Bolts.Add(b);
+                }
+            }
+
+            b.Fire(from, to, color, width, life);
+        }
+
+        public static void Hole(Vector3 point, Vector3 normal, bool scorch, float size = 0f)
         {
             if (_holeMat == null)
             {
@@ -127,9 +164,10 @@ namespace HullBreach.Player
                 d = go.AddComponent<DecalProjector>();
             }
 
-            float size = scorch ? 2.2f : Random.Range(0.05f, 0.075f);
+            bool small = size > 0f;
+            if (!small) size = scorch ? 2.2f : Random.Range(0.05f, 0.075f);
             d.material = scorch && _scorchMat != null ? _scorchMat : _holeMat;
-            d.size = new Vector3(size, size, scorch ? 0.8f : 0.08f);
+            d.size = new Vector3(size, size, scorch && !small ? 0.8f : 0.08f);
             d.pivot = Vector3.zero;
             d.fadeFactor = 1f;
             d.transform.SetPositionAndRotation(point, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));

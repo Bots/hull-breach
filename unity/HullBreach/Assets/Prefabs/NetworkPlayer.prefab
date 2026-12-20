@@ -392,6 +392,8 @@ MonoBehaviour:
   _HitCount: 0
   _HitFrom: {x: 0, y: 0, z: 0}
   _Revives: 0
+  _Reviving:
+    RawValue: 0
 --- !u!114 &1685399782904560031
 MonoBehaviour:
   m_ObjectHideFlags: 0

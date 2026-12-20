@@ -37,7 +37,7 @@ namespace HullBreach.Player
         public float Damage;
         public float Range;
         public float Interval;        // seconds between uses
-        public int MagSize;           // guns: rounds per magazine. throwables: max stack
+        public int MagSize;           // guns: shots per power cell. throwables: max stack
         public AmmoType Ammo;
         public float ReloadTime;
         public float Spread;          // degrees, hip fire
@@ -45,6 +45,7 @@ namespace HullBreach.Player
         public float Impulse;         // physics push on hit
         public string FireSound;
         public string ReloadSound;
+        public Color Bolt;            // guns: colour of the laser bolt and muzzle glow
 
         // where it sits in first person: camera space, metres and degrees
         public Vector3 ViewPos;
@@ -89,18 +90,18 @@ namespace HullBreach.Player
             };
             d[(int)ItemId.Pistol] = new ItemDef
             {
-                Id = ItemId.Pistol, Name = "Service Pistol", Kind = ItemKind.Gun, Model = "Pistol",
+                Id = ItemId.Pistol, Name = "Laser Pistol", Kind = ItemKind.Gun, Model = "Pistol",
                 Damage = 22f, Range = 60f, Interval = 0.2f, MagSize = 8, Ammo = AmmoType.Pistol, ReloadTime = 1.25f,
-                Spread = 1.2f, Recoil = 2.2f, Impulse = 3f, FireSound = "pistol_shot", ReloadSound = "reload_pistol",
-                ViewPos = new Vector3(0.1f, -0.17f, 0.36f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.098f, 0.36f),
+                Spread = 1.2f, Recoil = 2.2f, Impulse = 3f, FireSound = "laser_pistol_shot", ReloadSound = "recharge_pistol", Bolt = new Color(1f, 0.16f, 0.1f),
+                ViewPos = new Vector3(0.1f, -0.17f, 0.36f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.1f, 0.36f),
                 HoldPos = new Vector3(-0.12f, -0.12f, 0.52f), TwoHanded = true,
             };
             d[(int)ItemId.Rifle] = new ItemDef
             {
-                Id = ItemId.Rifle, Name = "Bolt Rifle", Kind = ItemKind.Gun, Model = "Rifle",
+                Id = ItemId.Rifle, Name = "Laser Rifle", Kind = ItemKind.Gun, Model = "Rifle",
                 Damage = 80f, Range = 120f, Interval = 1.1f, MagSize = 5, Ammo = AmmoType.Rifle, ReloadTime = 2.4f,
-                Spread = 0.3f, Recoil = 6f, Impulse = 9f, FireSound = "rifle_shot", ReloadSound = "reload_rifle",
-                ViewPos = new Vector3(0.14f, -0.2f, 0.2f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.155f, 0.24f),
+                Spread = 0.3f, Recoil = 6f, Impulse = 9f, FireSound = "laser_rifle_shot", ReloadSound = "recharge_rifle", Bolt = new Color(0.25f, 0.75f, 1f),
+                ViewPos = new Vector3(0.19f, -0.31f, 0.34f), ViewEuler = Vector3.zero, AdsPos = new Vector3(0f, -0.222f, 0.155f),
                 HoldPos = new Vector3(-0.1f, -0.06f, 0.34f), TwoHanded = true,
             };
             d[(int)ItemId.Sledgehammer] = new ItemDef

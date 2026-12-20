@@ -1,7 +1,8 @@
 # Third-party art
 
 Most assets in this folder are **CC0 (public domain)**, credited here anyway. The exceptions are
-marked: Rocketbox is MIT (licence text in `Rocketbox/LICENSE.txt`).
+marked: Rocketbox is MIT (licence text in `Rocketbox/LICENSE.txt`) and the two laser guns under
+`Sketchfab/` are CC BY 4.0, which means the credit below has to stay.
 
 ## Poly Haven (https://polyhaven.com), CC0
 Textures (2K JPG), `PolyHaven/Textures/`:
@@ -29,6 +30,15 @@ Crew belongings, downloaded 2026-12-16:
 Items and weapons, downloaded 2026-12-17:
 - Models (1K FBX): crowbar_01, service_pistol, bolt_action_rifle_7_62, sledgehammer_01,
   propane_torch, pastic_torch_6v, stick_grenade, ammo_box
+  (service_pistol and bolt_action_rifle_7_62 aren't used any more, the laser guns replaced them)
+
+## Sketchfab laser guns, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Downloaded 2026-12-20 as GLB and converted with `tools/import_glb.py` (meshes baked into one OBJ,
+textures shrunk to 2K, metal/roughness turned into HDRP mask maps, the rifle scaled to 1.2 m).
+- `Sketchfab/laser_pistol/`: "Pistol" by SINNIK (sinnik),
+  https://sketchfab.com/3d-models/pistol-54c52df11e164b42992a7d418d99cd3f
+- `Sketchfab/laser_rifle/`: "Sci-FI Sniper Rifle" by Matija Švaco (svacomatija), from a concept by
+  Hakob Patrikya, https://sketchfab.com/3d-models/sci-fi-sniper-rifle-2d1bef3aa9ae47c5aee26cc3f032ab31
 
 ## Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), MIT
 `Rocketbox/`: the crew bodies (Construction_Male_03, Construction_Female_01, Police_Male_02, Military_Female_01,

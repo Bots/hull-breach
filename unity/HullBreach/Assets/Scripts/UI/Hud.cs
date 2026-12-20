@@ -20,7 +20,7 @@ namespace HullBreach.UI
         private PlayerInteractor _interactor;
         private Label _prompt;
         private UIDocument _doc;
-        private VisualElement _root, _cross, _ammoBox, _reloadFill;
+        private VisualElement _root, _cross, _ammoBox, _reloadFill, _scope, _scopeLens;
         private readonly VisualElement[] _slots = new VisualElement[Inventory.SlotCount];
         private readonly Label[] _slotNames = new Label[Inventory.SlotCount];
         private readonly Label[] _slotCounts = new Label[Inventory.SlotCount];
@@ -41,6 +41,83 @@ namespace HullBreach.UI
         private float _spread, _fpsTimer;
         private int _fpsFrames, _lastShots;
 
+        /// <summary>
+        /// The rifle scope picture: black bars either side of a square lens with a ring, fine
+        /// cross hairs and a red dot. Shown while FirstPersonView.Scope is up.
+        /// </summary>
+        private void BuildScope()
+        {
+            _scope = new VisualElement { pickingMode = PickingMode.Ignore };
+            _scope.style.position = Position.Absolute;
+            _scope.style.left = 0; _scope.style.right = 0; _scope.style.top = 0; _scope.style.bottom = 0;
+            _scope.style.flexDirection = FlexDirection.Row;
+            _scope.style.display = DisplayStyle.None;
+            VisualElement Bar()
+            {
+                var b = new VisualElement { pickingMode = PickingMode.Ignore };
+                b.style.flexGrow = 1;
+                b.style.backgroundColor = Color.black;
+                return b;
+            }
+
+            _scopeLens = new VisualElement { pickingMode = PickingMode.Ignore };
+            _scopeLens.style.flexShrink = 0;
+            _scopeLens.style.backgroundImage = ScopeTexture();
+            _scope.Add(Bar());
+            _scope.Add(_scopeLens);
+            _scope.Add(Bar());
+            _root.Add(_scope);
+        }
+
+        private void UpdateScope()
+        {
+            float s = HullBreach.Player.FirstPersonView.Scope;
+            bool on = s > 0.5f;
+            _scope.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (on)
+            {
+                float h = _root.resolvedStyle.height;
+                if (!float.IsNaN(h) && h > 0f) _scopeLens.style.width = h;
+                _scope.style.opacity = Mathf.InverseLerp(0.5f, 1f, s);
+            }
+        }
+
+        private static Texture2D _scopeTex;
+
+        private static Texture2D ScopeTexture()
+        {
+            if (_scopeTex != null) return _scopeTex;
+            const int n = 512;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                    float r = Mathf.Sqrt(u * u + v * v);
+                    float px1 = 2f / n; // one texel in uv
+                    // outside the lens: black, with a soft dark ring just inside the edge
+                    float a = Mathf.Clamp01((r - 0.9f) / 0.06f);
+                    Color c = new Color(0f, 0f, 0f, Mathf.Max(a, Mathf.Clamp01((r - 0.75f) / 0.15f) * 0.45f));
+                    // cross hairs: thick posts toward the edge, fine lines near the middle, a gap at the centre
+                    float ax = Mathf.Abs(u), ay = Mathf.Abs(v);
+                    float thick = Mathf.Max(ax, ay) > 0.45f ? 4f : 1f;
+                    bool line = (ax < px1 * thick && ay > 0.035f) || (ay < px1 * thick && ax > 0.035f);
+                    if (line && r < 0.92f) c = new Color(0.02f, 0.02f, 0.02f, 0.95f);
+                    // small marks every 0.1 along the lines
+                    if (r < 0.45f && ((ax < px1 * 6f && Mathf.Repeat(ay + 0.05f, 0.1f) < px1 * 1.5f) || (ay < px1 * 6f && Mathf.Repeat(ax + 0.05f, 0.1f) < px1 * 1.5f)) && Mathf.Max(ax, ay) > 0.06f)
+                        c = new Color(0.02f, 0.02f, 0.02f, 0.9f);
+                    if (r < 0.012f) c = new Color(1f, 0.15f, 0.1f, 1f);
+                    px[y * n + x] = c;
+                }
+            }
+
+            t.SetPixels32(px);
+            t.Apply(false, true);
+            return _scopeTex = t;
+        }
+
         public static Hud Create(GameObject player)
         {
             var go = new GameObject("Hud");
@@ -60,6 +137,7 @@ namespace HullBreach.UI
             _doc = UiAssets.Document("Hud", 100, out _root, transform);
             _root.AddToClassList("overlay");
             _root.pickingMode = PickingMode.Ignore;
+            BuildScope();
 
             _cross = UiAssets.Box("crosshair");
             _cross.Add(UiAssets.Box("cross-dot"));
@@ -332,6 +410,7 @@ namespace HullBreach.UI
             bool aiming = _weapons != null && _weapons.Aiming;
             _cross.style.display = GameSettings.Crosshair ? DisplayStyle.Flex : DisplayStyle.None;
             _cross.style.opacity = aiming ? 0f : 1f;
+            UpdateScope();
 
             float reload = _weapons != null ? _weapons.ReloadProgress : 0f;
             _reloadFill.parent.style.opacity = _weapons != null && _weapons.Reloading ? 1f : 0f;

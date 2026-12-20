@@ -1,0 +1,580 @@
+{
+ "materials": [
+  {
+   "name": "Bore",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": "mask0.png",
+   "metallic": 1.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Barrel",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Frame2",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Frame1",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Buttons",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": "mask0.png",
+   "metallic": 1.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "LaserLL",
+   "baseColor": [
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emissive": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Glass",
+   "baseColor": [
+    1.0,
+    1.0,
+    1.0,
+    0.0939685248475281
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 1.0,
+   "smoothness": 1.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "BLEND",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "FrontSight",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": "mask0.png",
+   "metallic": 1.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "RearSight",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "LightL",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 1.0,
+   "smoothness": 1.0,
+   "emissive": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "PD_Base",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "LightU",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 1.0,
+   "smoothness": 1.0,
+   "emissive": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Mag_Metal",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "LaserUR",
+   "baseColor": [
+    0.0,
+    1.0,
+    0.004534538787201712,
+    1.0
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 1.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.01600882322559435,
+    1.0,
+    0.01148360929974735
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "ReleaseButtons",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Mag_Follower",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "FrontSightB",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "LaserLR",
+   "baseColor": [
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emissive": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "LaserUL",
+   "baseColor": [
+    0.0,
+    1.0,
+    0.0075955001833375845,
+    1.0
+   ],
+   "baseColorMap": null,
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 1.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    1.0,
+    0.2749302972385567
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Mag_Polymer",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img4_color.png",
+   "normalMap": "img6_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask2.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Reticle",
+   "baseColor": [
+    1.0,
+    0.0,
+    0.0,
+    0.5023507218218427
+   ],
+   "baseColorMap": "img7_color.png",
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": null,
+   "metallic": 0.0,
+   "smoothness": 1.0,
+   "emissive": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissiveMap": "img8_emissive.png",
+   "alphaMode": "BLEND",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Slide",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Trigger",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask1.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  },
+  {
+   "name": "Screws",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": null,
+   "normalScale": 1.0,
+   "maskMap": "mask0.png",
+   "metallic": 1.0,
+   "smoothness": 0.4,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "materials": [
+  {
+   "name": "sniperRifle",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "baseColorMap": "img0_color.png",
+   "normalMap": "img2_normal.png",
+   "normalScale": 1.0,
+   "maskMap": "mask0.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "emissiveMap": null,
+   "alphaMode": "OPAQUE",
+   "alphaCutoff": 0.5,
+   "doubleSided": true
+  }
+ ]
+}

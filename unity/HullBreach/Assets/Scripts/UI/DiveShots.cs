@@ -68,6 +68,13 @@ namespace HullBreach.UI
             yield return Wait(0.6f);
             yield return shot("17_fp_rifle_ads");
             LocalInput.ScriptAim = false;
+            yield return Wait(0.3f);
+            before = weapons.ShotCount;
+            LocalInput.ScriptFire = true;
+            yield return Until(() => weapons.ShotCount != before, 2f);
+            yield return shot("17b_fp_rifle_fire");
+            LocalInput.ScriptFire = false;
+            yield return Wait(0.4f);
 
             yield return Select(inv.IndexOf(ItemId.Sledgehammer));
             yield return shot("18_fp_sledge");
