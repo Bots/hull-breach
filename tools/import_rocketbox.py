@@ -29,15 +29,16 @@ def smoothness(spec):
 
 def convert(src_dir, dst_dir):
     os.makedirs(dst_dir, exist_ok=True)
-    for color in sorted(glob.glob(os.path.join(src_dir, '*_color.tga'))):
-        base = os.path.basename(color)[:-len('_color.tga')]
+    # some suits ship their colour maps with a camo suffix (sf003_body_color_acu.tga)
+    for color in sorted(glob.glob(os.path.join(src_dir, '*_color*.tga'))):
+        base = os.path.basename(color).split('_color')[0]
         im = Image.open(color)
         im = im.convert('RGBA') if im.mode == 'RGBA' else im.convert('RGB')
         im.save(os.path.join(dst_dir, base + '_color.png'), optimize=True)
-        normal = color.replace('_color.tga', '_normal.tga')
+        normal = os.path.join(src_dir, base + '_normal.tga')
         if os.path.exists(normal):
             Image.open(normal).convert('RGB').save(os.path.join(dst_dir, base + '_normal.png'), optimize=True)
-        spec = color.replace('_color.tga', '_specular.tga')
+        spec = os.path.join(src_dir, base + '_specular.tga')
         if os.path.exists(spec):
             a = smoothness(Image.open(spec))
             h, w = a.shape

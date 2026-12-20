@@ -17,8 +17,9 @@ namespace HullBreach.Player
 
         public bool Female;
 
-        /// <summary>Optional mesh for the first-person arms (slimmer forearms, so they don't fill the screen).</summary>
-        public Mesh ArmsMesh;
+        /// <summary>Optional meshes for the first-person arms (slimmer forearms, so they don't fill the screen), one per renderer listed.</summary>
+        public SkinnedMeshRenderer[] ArmsRenderers = System.Array.Empty<SkinnedMeshRenderer>();
+        public Mesh[] ArmsMeshes = System.Array.Empty<Mesh>();
 
         /// <summary>Degrees, positive looks down.</summary>
         [System.NonSerialized] public float AimPitch;
@@ -182,11 +183,14 @@ namespace HullBreach.Player
         public void SetMode(Mode mode)
         {
             _mode = mode;
-            if (mode == Mode.Arms && ArmsMesh != null)
+            if (mode == Mode.Arms)
             {
-                foreach (SkinnedMeshRenderer smr in GetComponentsInChildren<SkinnedMeshRenderer>())
+                for (int i = 0; i < ArmsRenderers.Length && i < ArmsMeshes.Length; i++)
                 {
-                    smr.sharedMesh = ArmsMesh;
+                    if (ArmsRenderers[i] != null && ArmsMeshes[i] != null)
+                    {
+                        ArmsRenderers[i].sharedMesh = ArmsMeshes[i];
+                    }
                 }
             }
 
