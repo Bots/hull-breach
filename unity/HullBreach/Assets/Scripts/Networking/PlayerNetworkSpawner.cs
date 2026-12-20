@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Fusion;
 using Fusion.Sockets;
 using HullBreach.Gameplay;
@@ -211,7 +212,43 @@ namespace HullBreach.Networking
         public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, System.ReadOnlySpan<byte> data) { }
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
-        public void OnSceneLoadStart(NetworkRunner runner) { }
+        public void OnSceneLoadStart(NetworkRunner runner)
+        {
+            // Phase 7: a scene load while the dive is up means the crew is heading back to the room.
+            if (Object.FindAnyObjectByType<DiveSceneBootstrap>() != null)
+            {
+                LeaveDive(runner);
+            }
+        }
+
+        /// <summary>
+        /// Clears out what this peer owns in the dive so the next one starts clean: its avatar, plus
+        /// for the master client the drones and pickups, and anything anyone dropped, placed or threw.
+        /// Every peer gets OnSceneLoadStart, so each one tidies its own objects and no RPC is needed.
+        /// The local player goes back on the waiting list to spawn when the next dive loads.
+        /// </summary>
+        private void LeaveDive(NetworkRunner runner)
+        {
+            int gone = 0;
+            foreach (NetworkObject obj in runner.GetAllNetworkObjects().ToArray())
+            {
+                if (obj == null || !obj.IsValid || obj.NetworkTypeId.IsSceneObject || !obj.HasStateAuthority
+                    || obj.GetComponent<LobbyManager>() != null)
+                {
+                    continue;
+                }
+
+                runner.Despawn(obj);
+                gone++;
+            }
+
+            _spawned.Clear();
+            _pendingLocalJoin.Add(runner.LocalPlayer);
+            HullBreach.Player.PickupSpawner.Reset();
+            HullBreach.AI.ThreatSpawner.Reset();
+            HullBreach.UI.LoadingScreen.ShowReturn();
+            Debug.Log($"[PlayerNetworkSpawner] Leaving the dive: despawned {gone} object(s), {runner.LocalPlayer} spawns again next dive.");
+        }
         public void OnObjectExitAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
         public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
     }

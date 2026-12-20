@@ -36,6 +36,66 @@ namespace HullBreach.Networking
 
         public string CurrentRoomCode { get; private set; }
 
+        private void Awake()
+        {
+            // Phase 7: the crew came back from a dive. The session is still up; this Lobby scene is
+            // a fresh copy, so pick the running session back up instead of offering to start one.
+            // With several peers in one process (the tests) each Lobby copy belongs to its own runner.
+            NetworkRunner mine = NetworkRunner.GetRunnerForGameObject(gameObject);
+            if (mine != null && mine.IsRunning)
+            {
+                Adopt(mine);
+                return;
+            }
+
+            foreach (NetworkRunner live in NetworkRunner.Instances)
+            {
+                if (live != null && live.IsRunning)
+                {
+                    Adopt(live);
+                    break;
+                }
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_runner != null)
+            {
+                _runner.RemoveCallbacks(this);
+            }
+        }
+
+        private async void Adopt(NetworkRunner runner)
+        {
+            _runner = runner;
+            _runner.AddCallbacks(this);
+            CurrentRoomCode = runner.SessionInfo.IsValid ? runner.SessionInfo.Name : CurrentRoomCode;
+            Debug.Log($"[LobbyConnector] Back in the room with crew {CurrentRoomCode}.");
+
+            // The room's LobbyManager rides through the dive (spawned DontDestroyOnLoad). If it's gone
+            // anyway, say the host lost it, the host puts a new one up after giving replication a moment.
+            await Task.Delay(400);
+            if (this != null && _runner != null && _runner.IsRunning && _runner.IsSceneAuthority
+                && LobbyManager.Instance == null && _lobbyManagerPrefab != null)
+            {
+                try
+                {
+                    await _runner.SpawnAsync(_lobbyManagerPrefab, flags: NetworkSpawnFlags.DontDestroyOnLoad);
+                    Debug.Log("[LobbyConnector] Respawned the LobbyManager for the returning crew.");
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogError($"{nameof(LobbyConnector)}: exception while respawning {nameof(LobbyManager)}: {e}");
+                }
+            }
+
+            if (this != null)
+            {
+                RoomJoined?.Invoke(CurrentRoomCode);
+            }
+        }
+
         /// <summary>Generates a short room code and starts a new Shared-mode session under it.</summary>
         public Task CreateRoom()
         {
@@ -114,7 +174,9 @@ namespace HullBreach.Networking
                 // NetworkObjectSpawnException otherwise.
                 try
                 {
-                    await _runner.SpawnAsync(_lobbyManagerPrefab);
+                    // DontDestroyOnLoad: the room's state has to outlive the dive. Without it Fusion
+                    // clears it out with the Lobby scene and the crew comes back to an empty room.
+                    await _runner.SpawnAsync(_lobbyManagerPrefab, flags: NetworkSpawnFlags.DontDestroyOnLoad);
                 }
                 catch (System.Exception e)
                 {

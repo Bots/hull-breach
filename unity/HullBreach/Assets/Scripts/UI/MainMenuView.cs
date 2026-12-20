@@ -27,6 +27,7 @@ namespace HullBreach.UI
         public string RoomCode => _connector != null ? _connector.CurrentRoomCode : null;
 
         private UIDocument _doc;
+        private VisualElement _root;
         private UiBackdrop _backdrop;
         private VisualElement _column, _main, _join, _connecting, _room, _card;
         private SettingsPanel _settings;
@@ -69,15 +70,30 @@ namespace HullBreach.UI
             }
         }
 
+        /// <summary>Dev readout of the menu's UI document, for the screenshot tools' logs.</summary>
+        public string DebugUi()
+        {
+            if (_doc == null) return "no doc";
+            VisualElement r = _doc.rootVisualElement;
+            string docs = string.Join(", ", FindObjectsByType<UIDocument>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Select(d => $"{d.name}[{d.isActiveAndEnabled} {d.panelSettings?.name} {d.panelSettings?.sortingOrder} {d.gameObject.scene.name}]"));
+            return $"doc active {_doc.gameObject.activeInHierarchy} enabled {_doc.enabled} scene {_doc.gameObject.scene.name} " +
+                $"panel {r?.panel != null} settings {_doc.panelSettings?.name}/{_doc.panelSettings?.sortingOrder} children {r?.childCount} " +
+                $"bound {r?.worldBound} column {_column?.worldBound} colDisplay {_column?.resolvedStyle.display} colOpacity {_column?.resolvedStyle.opacity}; docs: {docs}";
+        }
+
         private void Start()
         {
             // Not parented under this object: in multi-peer mode Fusion takes the Lobby scene over and
             // re-parents its roots, and a re-parented UIDocument rebuilds its tree, wiping the menu.
             _doc = UiAssets.Document("MainMenu", 0, out VisualElement root);
+            _root = root;
             DontDestroyOnLoad(_doc.gameObject);
             _backdrop = new UiBackdrop(root, UiAssets.Load().Background);
             Build(root);
-            Show(State.Main);
+            // back from a dive: the connector has already picked the session up, so open on the room
+            bool inRoom = _connector != null && !string.IsNullOrEmpty(_connector.CurrentRoomCode);
+            Show(inRoom ? State.Room : State.Main);
             Reveal(root);
         }
 
@@ -417,6 +433,7 @@ namespace HullBreach.UI
 
         private void Update()
         {
+            KeepAttached();
             _backdrop?.Tick(Time.unscaledDeltaTime);
             _skills?.Tick();
             if (_room == null)
@@ -453,6 +470,24 @@ namespace HullBreach.UI
             _statusLed.EnableInClassList("off", led == "off");
             _statusLed.EnableInClassList("warn", led == "warn");
             _statusText.text = text;
+        }
+
+        /// <summary>
+        /// Coming back from a dive, Fusion loads the Lobby into its runner scene and shuffles the
+        /// new scene's objects around while the menu is starting up. Somewhere in that the document
+        /// gets disabled and re-enabled, which throws away everything added to its root and leaves
+        /// a blank screen. Our tree is still intact, so just hang it back on.
+        /// </summary>
+        private void KeepAttached()
+        {
+            if (_doc == null || _root == null || _root.parent == _doc.rootVisualElement || _doc.rootVisualElement == null)
+            {
+                return;
+            }
+
+            _doc.rootVisualElement.Add(_root);
+            _doc.rootVisualElement.pickingMode = PickingMode.Ignore;
+            Debug.Log("[MainMenuView] Menu tree got knocked off its document, put it back.");
         }
 
         private void UpdateRoom()

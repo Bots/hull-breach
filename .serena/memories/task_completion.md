@@ -49,7 +49,9 @@ Scripts/SkillTree/, PlayerSkills.cs, UI/SkillHud.cs, UI/SkillTreePanel.cs,
 SkillTreeScaffolder.cs (re-run after changing node specs). Regression:
 SkillTreeVerifier.Verify (no Play Mode) and MvpLoopSmokeTestRunner (seeds a
 throwaway save via SaveData.PathOverride and checks skills + payout). Tests
-must never write the real save: use SaveData.PathOverride. Phase 2 sub-items 2.1/2.2 (paper layout
+must never write the real save: use SaveData.PathOverride. Phase 7's crew return
+(BACK TO CREW ROOM on the End screen, same session) is covered by
+CrewReturnSmokeTestRunner.RunSmokeTest (3 dives back to back in one session). Phase 2 sub-items 2.1/2.2 (paper layout
 design, real ProBuilder greybox) are still explicitly left to the
 user, same division of labor as before.
 

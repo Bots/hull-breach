@@ -15,6 +15,9 @@ namespace HullBreach.AI
 
         public static bool Disabled => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-hbnothreat") >= 0;
 
+        /// <summary>Forget the last dive, so the next one on the same session gets its drones (PlayerNetworkSpawner.LeaveDive).</summary>
+        public static void Reset() => _spawnedFor = null;
+
         public static void SpawnAll(NetworkRunner runner)
         {
             if (runner == null || _spawnedFor == runner || !runner.IsSharedModeMasterClient || Disabled)

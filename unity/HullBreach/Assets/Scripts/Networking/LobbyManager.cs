@@ -35,10 +35,12 @@ namespace HullBreach.Networking
         public override void Spawned()
         {
             Instance = this;
+            Debug.Log($"[LobbyManager] Spawned on {Runner.LocalPlayer} (authority {HasStateAuthority}, scene {gameObject.scene.name}).");
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            Debug.Log($"[LobbyManager] Despawned on {runner.LocalPlayer} (hasState {hasState}).");
             if (Instance == this)
             {
                 Instance = null;
@@ -127,6 +129,53 @@ namespace HullBreach.Networking
             }
 
             Runner.LoadScene(SceneRef.FromIndex(buildIndex));
+        }
+
+        // ---------------------------------------------------------------- Phase 7: back to the room
+
+        /// <summary>
+        /// Can this peer call the crew back to the room? Only the scene authority (the host) can load
+        /// scenes for the session. Static because the dive can end without a LobbyManager around:
+        /// it was spawned into the Lobby scene and Fusion clears runtime objects out of a scene it
+        /// unloads.
+        /// </summary>
+        public static bool CanReturnCrew(NetworkRunner runner) => runner != null && runner.IsRunning && runner.IsSceneAuthority;
+
+        /// <summary>
+        /// Ends the dive for everyone and loads the room back up, same session, same crew code.
+        /// Each peer tidies its own dive objects (PlayerNetworkSpawner.LeaveDive) and the room
+        /// comes back with nobody ready.
+        /// </summary>
+        public static void ReturnCrew(NetworkRunner runner)
+        {
+            if (!CanReturnCrew(runner))
+            {
+                return;
+            }
+
+            int lobby = NetworkSceneLookup.GetBuildIndexByName("Lobby");
+            if (lobby < 0)
+            {
+                Debug.LogError($"{nameof(LobbyManager)}: couldn't resolve a build index for 'Lobby'.");
+                return;
+            }
+
+            if (Instance != null && Instance.Object != null && Instance.Object.IsValid)
+            {
+                Instance.RPC_ClearReady();
+            }
+
+            Debug.Log("[LobbyManager] Calling the crew back to the room.");
+            runner.LoadScene(SceneRef.FromIndex(lobby));
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        private void RPC_ClearReady()
+        {
+            for (int i = 0; i < MaxPlayers; i++)
+            {
+                ReadyStates.Set(i, false);
+            }
         }
     }
 }

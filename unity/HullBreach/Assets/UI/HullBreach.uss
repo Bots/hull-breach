@@ -876,3 +876,4 @@
 .ledger-row.total .ledger-label, .ledger-row.total .ledger-value { color: var(--amber); font-size: 20px; }
 .ledger-row.bank { border-bottom-width: 0; }
 .ledger-hint { margin: 10px 0 24px 0; }
+.end-waiting { margin-top: 18px; color: var(--amber); }
