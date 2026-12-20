@@ -68,29 +68,36 @@ namespace HullBreach.Player
         {
             var p = new GripPose[9];
 
-            // pistol (origin mid-grip, the grip 3.2cm wide, 4.5 deep, raked back 12 degrees): the
-            // shooting hand high on the backstrap, index straight along the frame; the support hand
-            // fills the left side and wraps the front of the shooting fingers, thumbs forward
+            // laser pistol (origin mid-grip; the grip 3cm wide, 6 deep, raked back 22 degrees, the
+            // trigger guard bottom 2.2cm up): the shooting hand high on the backstrap with the palm
+            // turned a little back so the knuckles hug the grip and the fingers come round the front
+            // strap onto the left side, thumb along the left under the slide, index on the trigger;
+            // the support hand on the left, fingers round the front of the shooting fingers and its
+            // elbow down, or the forearm swings out flat across the bottom of the view
             p[(int)ItemId.Pistol] = new GripPose
             {
-                Right = HandGrip.Make(new Vector3(0.018f, 0.016f, -0.014f), new Vector3(-1f, 0f, 0.3f), new Vector3(0f, -0.2f, 1f),
-                    new Vector4(0.3f, 0.85f, 0.88f, 0.9f), 0.45f, 0.4f),
-                Left = HandGrip.Make(new Vector3(-0.036f, -0.004f, 0.004f), new Vector3(1f, 0.2f, 0.1f), new Vector3(0f, -0.45f, 1f),
-                    new Vector4(0.75f, 0.8f, 0.82f, 0.85f), 0.2f, -0.3f),
+                Right = HandGrip.Make(new Vector3(0.018f, 0.016f, -0.008f), new Vector3(-1f, 0f, -0.3f), new Vector3(0f, -0.4f, 1f),
+                    new Vector4(0.6f, 0.9f, 0.93f, 0.96f), 0.6f, 0.2f),
+                Left = HandGrip.Make(new Vector3(-0.036f, -0.012f, 0.002f), new Vector3(1f, 0.15f, -0.25f), new Vector3(0f, -0.5f, 1f),
+                    new Vector4(0.9f, 0.92f, 0.94f, 0.96f), 0.3f, -0.2f).WithElbow(new Vector3(-0.3f, -1f, 0f)),
             };
 
-            // bolt rifle (origin under the trigger guard): the shooting hand round the wrist of the
-            // stock behind the trigger, index forward onto it; the support hand under the forend
-            // past the magazine, palm up, fingers over the right side
+            // laser rifle (origin under the receiver; a pistol grip raked back about 32 degrees
+            // under it, and a grey pad under the barrel from 27 to 49cm out, its bottom 2cm below the
+            // origin): the shooting hand round the pistol grip like the pistol's, the support hand
+            // palm up under the back of the pad, fingers over its right side
             p[(int)ItemId.Rifle] = new GripPose
             {
-                Right = HandGrip.Make(new Vector3(0.022f, 0.062f, -0.055f), L, Quaternion.Euler(40f, 0f, 0f) * Vector3.forward,
-                    new Vector4(0.35f, 0.85f, 0.88f, 0.9f), 0.6f, 0.6f).WithElbow(new Vector3(0.6f, -0.8f, -0.2f)),
-                Left = HandGrip.Make(new Vector3(-0.012f, 0.046f, 0.22f), new Vector3(0.4f, 1f, 0f), new Vector3(0.75f, 0f, 0.65f),
+                Right = HandGrip.Make(new Vector3(0.022f, 0.026f, -0.05f), new Vector3(-1f, 0f, -0.3f), new Vector3(0f, -0.6f, 0.8f),
+                    new Vector4(0.6f, 0.9f, 0.93f, 0.96f), 0.6f, 0.2f).WithElbow(new Vector3(0.6f, -0.8f, -0.2f)),
+                Left = HandGrip.Make(new Vector3(-0.006f, -0.026f, 0.3f), new Vector3(0.3f, 1f, 0f), new Vector3(0.8f, 0f, 0.6f),
                     new Vector4(0.62f, 0.66f, 0.7f, 0.74f), 0.3f, -0.3f).WithElbow(new Vector3(-0.15f, -1f, 0f)),
             };
 
-            p[(int)ItemId.Crowbar] = new GripPose { Right = BarR(new Vector3(0f, -0.035f, 0.06f), 0.012f) };
+            // a thin bar: a full fist, or the fingertips stand off it one by one
+            HandGrip crowbar = BarR(new Vector3(0f, -0.035f, 0.06f), 0.012f);
+            crowbar.Curl = Vector4.one;
+            p[(int)ItemId.Crowbar] = new GripPose { Right = crowbar };
             // right-handed, like a batter: the left hand at the end of the handle, the right up toward the head
             p[(int)ItemId.Sledgehammer] = new GripPose { Right = BarR(new Vector3(0f, 0.005f, 0.165f), 0.016f), Left = BarL(new Vector3(0f, 0.005f, 0.02f), 0.016f) };
             p[(int)ItemId.Charge] = new GripPose { Right = BarR(new Vector3(0f, 0f, -0.01f), 0.015f) };
@@ -112,11 +119,12 @@ namespace HullBreach.Player
                     new Vector4(0.9f, 0.95f, 0.97f, 0.99f), 0.85f, 0.25f),
             };
 
-            // relay beacon: one hand either side of the can
+            // relay beacon: one hand either side of the can, a little behind its middle and the palms
+            // turned back a touch, so the fingers wrap round the front instead of sticking out past it
             p[(int)ItemId.RelayBeacon] = new GripPose
             {
-                Right = HandGrip.Make(new Vector3(0.058f, 0.02f, 0.065f), L, new Vector3(0f, 0.2f, 1f), new Vector4(0.62f, 0.64f, 0.68f, 0.72f), 0.3f, -0.2f),
-                Left = HandGrip.Make(new Vector3(-0.058f, 0.02f, 0.065f), R, new Vector3(0f, 0.2f, 1f), new Vector4(0.62f, 0.64f, 0.68f, 0.72f), 0.3f, -0.2f),
+                Right = HandGrip.Make(new Vector3(0.06f, 0.02f, 0.045f), new Vector3(-1f, 0f, -0.25f), new Vector3(0f, 0.2f, 1f), new Vector4(0.7f, 0.72f, 0.75f, 0.78f), 0.3f, -0.2f),
+                Left = HandGrip.Make(new Vector3(-0.06f, 0.02f, 0.045f), new Vector3(1f, 0f, -0.25f), new Vector3(0f, 0.2f, 1f), new Vector4(0.7f, 0.72f, 0.75f, 0.78f), 0.3f, -0.2f),
             };
             return p;
         }

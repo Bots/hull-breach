@@ -365,9 +365,19 @@ namespace HullBreach.Editor
         /// camera sits right above them. Each vertex moves in by how much it's skinned to a forearm.
         /// Null when the mesh has no forearm skin (head, helmet).
         /// </summary>
-        private static Mesh BuildArmsMesh(SkinnedMeshRenderer smr, Transform leftLower, Transform rightLower, string path, float elbowGirth = 0.85f, float wristGirth = 0.6f)
+        private static Mesh BuildArmsMesh(SkinnedMeshRenderer smr, Transform leftLower, Transform rightLower, Transform[] armRoots, string path, float elbowGirth = 0.85f, float wristGirth = 0.6f)
         {
             Transform[] bones = smr.bones;
+            // collarbones down: everything else (torso, collar, neck, legs) is cut out of the mesh
+            var armBones = new HashSet<int>();
+            for (int i = 0; i < bones.Length; i++)
+            {
+                if (bones[i] != null && armRoots.Any(r => r != null && bones[i].IsChildOf(r)))
+                {
+                    armBones.Add(i);
+                }
+            }
+
             var slim = new HashSet<int>();
             for (int i = 0; i < bones.Length; i++)
             {
@@ -436,6 +446,31 @@ namespace HullBreach.Editor
 
             mesh.vertices = v;
 
+            // keep a triangle only if all its corners are mostly arm: a clean cut at the collar, so
+            // sliding a shoulder can't drag a sheet of chest or neck skin across the view
+            float ArmWeight(BoneWeight bw) => Weights(bw).Where(x => armBones.Contains(x.bone)).Sum(x => x.weight);
+            bool[] arm = w.Select(bw => ArmWeight(bw) >= 0.5f).ToArray();
+            int kept = 0, total = 0;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                int[] tris = mesh.GetTriangles(sub);
+                var keep = new List<int>(tris.Length);
+                for (int t = 0; t < tris.Length; t += 3)
+                {
+                    if (arm[tris[t]] && arm[tris[t + 1]] && arm[tris[t + 2]])
+                    {
+                        keep.Add(tris[t]);
+                        keep.Add(tris[t + 1]);
+                        keep.Add(tris[t + 2]);
+                    }
+                }
+
+                total += tris.Length / 3;
+                kept += keep.Count / 3;
+                mesh.SetTriangles(keep, sub);
+            }
+
+            Debug.Log($"[CrewScaffolder] {mesh.name}: kept {kept} of {total} triangles for the first-person arms");
             mesh.RecalculateBounds();
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(mesh, path);
@@ -477,7 +512,12 @@ namespace HullBreach.Editor
             var armsMeshes = new List<Mesh>();
             foreach (SkinnedMeshRenderer smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
-                Mesh arms = BuildArmsMesh(smr, leftLower, rightLower, $"{Root}/{suit}/{suit}_{smr.name}_arms.asset");
+                Transform[] armRoots =
+                {
+                    anim.GetBoneTransform(HumanBodyBones.LeftShoulder) ?? anim.GetBoneTransform(HumanBodyBones.LeftUpperArm),
+                    anim.GetBoneTransform(HumanBodyBones.RightShoulder) ?? anim.GetBoneTransform(HumanBodyBones.RightUpperArm),
+                };
+                Mesh arms = BuildArmsMesh(smr, leftLower, rightLower, armRoots, $"{Root}/{suit}/{suit}_{smr.name}_arms.asset");
                 if (arms != null)
                 {
                     armsRenderers.Add(smr);
