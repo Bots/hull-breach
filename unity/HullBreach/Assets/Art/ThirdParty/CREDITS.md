@@ -32,11 +32,16 @@ Items and weapons, downloaded 2026-12-17:
 
 ## Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), MIT
 `Rocketbox/`: the crew bodies (Construction_Male_03, Construction_Female_01, Police_Male_02, Military_Female_01,
-one per crew slot, downloaded 2026-12-20) and the idle, walk, run and crouch clips they play, under
+one per crew slot, downloaded 2026-12-20) and the idle, walk and run clips they play, under
 `Rocketbox/Animations/`. Changes: textures converted to PNG with HDRP mask maps (`tools/import_rocketbox.py`) and a
 slimmer-forearm copy of each mesh for the first-person arms (`Editor/CrewScaffolder.cs`). The older firefighter
 bodies (Fire_Female_02, Fire_Female_03, Fire_Male_04, Fire_Male_07) are still here but unused.
 Licence text in `Rocketbox/LICENSE.txt`.
+
+## Quaternius Universal Animation Library (https://quaternius.itch.io/universal-animation-library), CC0
+`Quaternius/UAL1_Standard_RM.fbx`: the free Standard tier, root motion export, downloaded 2026-12-20. The crew
+use its crouch idle, crouch walk, fall (Death01), kneeling revive (Fixing_Kneeling) and hit flinches
+(Hit_Chest, Hit_Head), retargeted onto the Rocketbox bodies as humanoid clips.
 
 Downloaded 2026-12-17.
 

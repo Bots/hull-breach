@@ -302,6 +302,8 @@ namespace HullBreach.UI
             yield return shot("43_downed");
 
             File.WriteAllText(Path.Combine(dir, "sig_revive"), "");
+            yield return Wait(3.6f);
+            yield return shot("43b_being_revived"); // the crewmate kneeling over us, if they're in view
             yield return Until(() => !health.Downed, 15f);
             Debug.Log($"[DiveShots] revived: {!health.Downed}, health {health.Health:F0}");
             yield return Wait(1.2f);

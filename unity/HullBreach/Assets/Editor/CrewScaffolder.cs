@@ -27,7 +27,14 @@ namespace HullBreach.Editor
         public static readonly string[] Suits = { "Construction_Male_03", "Construction_Female_01", "Police_Male_02", "Military_Female_01" };
         public static int CrewSlots => Suits.Length;
 
-        private static readonly string[] LoopClips = { "m_idle_neutral_01", "f_idle_neutral_01", "m_crouch_idle", "m_walk_neutral_01", "m_run_slow_01", "m_run_fast_01" };
+        private static readonly string[] LoopClips = { "m_idle_neutral_01", "f_idle_neutral_01", "m_walk_neutral_01", "m_run_slow_01", "m_run_fast_01" };
+
+        // Quaternius Universal Animation Library (CC0), the root motion export: the Animator
+        // ignores root motion, but it gives each clip a ground speed to set blend thresholds by
+        public const string UalPath = "Assets/Art/ThirdParty/Quaternius/UAL1_Standard_RM.fbx";
+        public const string UpperBodyMaskPath = Root + "/CrewUpperBody.mask";
+        private static readonly string[] UalClips = { "Crouch_Idle_Loop", "Crouch_Fwd_Loop", "Death01", "Hit_Chest", "Hit_Head", "Fixing_Kneeling" };
+        private static bool UalLoops(string clip) => clip.EndsWith("_Loop") || clip == "Fixing_Kneeling";
 
         private static string SuitFbx(string suit) => $"{Root}/{suit}/{suit}.fbx";
 
@@ -122,6 +129,63 @@ namespace HullBreach.Editor
                 mi.clipAnimations = clips;
                 mi.SaveAndReimport();
             }
+
+            ConfigureUal();
+        }
+
+        private static void ConfigureUal()
+        {
+            var mi = (ModelImporter)AssetImporter.GetAtPath(UalPath);
+            if (mi == null)
+            {
+                Debug.LogError($"[CrewScaffolder] missing {UalPath}");
+                return;
+            }
+
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.materialImportMode = ModelImporterMaterialImportMode.None;
+            mi.importAnimation = true;
+            mi.importBlendShapes = false;
+            mi.importCameras = false;
+            mi.importLights = false;
+            var keep = new List<ModelImporterClipAnimation>();
+            foreach (ModelImporterClipAnimation c in mi.defaultClipAnimations)
+            {
+                string name = c.takeName.Substring(c.takeName.LastIndexOf('|') + 1);
+                if (!UalClips.Contains(name)) continue;
+                c.name = name;
+                c.loopTime = UalLoops(name);
+                c.loopPose = UalLoops(name);
+                c.lockRootRotation = true;
+                c.keepOriginalOrientation = true;
+                c.rotationOffset = 180f; // the pack's armature faces -Z
+                c.lockRootHeightY = true;
+                c.keepOriginalPositionY = true;
+                c.lockRootPositionXZ = false; // root motion, ignored: the body stays centred on the capsule
+                keep.Add(c);
+            }
+
+            mi.clipAnimations = keep.ToArray();
+            mi.SaveAndReimport();
+        }
+
+        public static AnimationClip UalClip(string name) =>
+            AssetDatabase.LoadAllAssetsAtPath(UalPath).OfType<AnimationClip>().FirstOrDefault(c => c.name == name);
+
+        /// <summary>Spine, head and arms: for hit flinches on top of whatever the legs are doing.</summary>
+        private static AvatarMask UpperBodyMask()
+        {
+            AssetDatabase.DeleteAsset(UpperBodyMaskPath);
+            var m = new AvatarMask();
+            for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+            {
+                bool on = part is AvatarMaskBodyPart.Body or AvatarMaskBodyPart.Head or AvatarMaskBodyPart.LeftArm or AvatarMaskBodyPart.RightArm;
+                m.SetHumanoidBodyPartActive(part, on);
+            }
+
+            AssetDatabase.CreateAsset(m, UpperBodyMaskPath);
+            return m;
         }
 
         public static AnimationClip Clip(string name) =>
@@ -130,8 +194,9 @@ namespace HullBreach.Editor
         // ---------------------------------------------------------------- controller
 
         /// <summary>
-        /// Speed (m/s, signed: negative walks backwards), Crouch. Blend thresholds are each clip's
-        /// own ground speed, so feet match the capsule's real speed instead of skating.
+        /// Speed (m/s, signed: negative walks backwards), Crouch, Downed, Fixing (kneeling over a
+        /// crewmate), Hit (trigger, upper body flinch). Blend thresholds are each clip's own ground
+        /// speed, so feet match the capsule's real speed instead of skating.
         /// </summary>
         public static AnimatorController BuildController()
         {
@@ -140,6 +205,10 @@ namespace HullBreach.Editor
             ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ac.AddParameter("Crouch", AnimatorControllerParameterType.Bool);
             ac.AddParameter("Female", AnimatorControllerParameterType.Bool);
+            ac.AddParameter("Downed", AnimatorControllerParameterType.Bool);
+            ac.AddParameter("Fixing", AnimatorControllerParameterType.Bool);
+            ac.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
+            ac.AddParameter("HitHead", AnimatorControllerParameterType.Bool);
 
             AnimatorControllerLayer layer = ac.layers[0];
             layer.iKPass = true;
@@ -148,7 +217,9 @@ namespace HullBreach.Editor
 
             AnimationClip idleM = Clip("m_idle_neutral_01"), idleF = Clip("f_idle_neutral_01");
             AnimationClip walk = Clip("m_walk_neutral_01"), jog = Clip("m_run_slow_01"), run = Clip("m_run_fast_01");
-            AnimationClip crouch = Clip("m_crouch_idle");
+            AnimationClip crouchIdle = UalClip("Crouch_Idle_Loop"), crouchWalk = UalClip("Crouch_Fwd_Loop");
+            AnimationClip death = UalClip("Death01"), fixing = UalClip("Fixing_Kneeling");
+            AnimationClip hitChest = UalClip("Hit_Chest"), hitHead = UalClip("Hit_Head");
 
             AnimatorState move = ac.CreateBlendTreeInController("Move", out BlendTree tree, 0);
             tree.blendType = BlendTreeType.Simple1D;
@@ -165,29 +236,86 @@ namespace HullBreach.Editor
             Debug.Log($"[CrewScaffolder] clip speeds walk {ws:F2} jog {js:F2} run {rs:F2} m/s");
             sm.defaultState = move;
 
-            AnimatorState crouchState = sm.AddState("Crouch");
-            crouchState.motion = crouch;
-            AnimatorStateTransition toCrouch = move.AddTransition(crouchState);
-            toCrouch.hasExitTime = false;
-            toCrouch.duration = 0.2f;
-            toCrouch.AddCondition(AnimatorConditionMode.If, 0, "Crouch");
-            toCrouch.AddCondition(AnimatorConditionMode.Less, 0.4f, "Speed");
-            toCrouch.AddCondition(AnimatorConditionMode.Greater, -0.4f, "Speed");
-            AnimatorStateTransition fromCrouchA = crouchState.AddTransition(move);
-            fromCrouchA.hasExitTime = false;
-            fromCrouchA.duration = 0.25f;
-            fromCrouchA.AddCondition(AnimatorConditionMode.IfNot, 0, "Crouch");
-            AnimatorStateTransition fromCrouchB = crouchState.AddTransition(move);
-            fromCrouchB.hasExitTime = false;
-            fromCrouchB.duration = 0.25f;
-            fromCrouchB.AddCondition(AnimatorConditionMode.Greater, 0.4f, "Speed");
-            AnimatorStateTransition fromCrouchC = crouchState.AddTransition(move);
-            fromCrouchC.hasExitTime = false;
-            fromCrouchC.duration = 0.25f;
-            fromCrouchC.AddCondition(AnimatorConditionMode.Less, -0.4f, "Speed");
+            // crouched: its own blend tree, so crouch walking doesn't stand up into the walk
+            AnimatorState crouchState = ac.CreateBlendTreeInController("Crouch", out BlendTree ctree, 0);
+            ctree.blendType = BlendTreeType.Simple1D;
+            ctree.blendParameter = "Speed";
+            ctree.useAutomaticThresholds = false;
+            float cs = Mathf.Max(0.5f, crouchWalk.averageSpeed.magnitude);
+            // the game crouches at 1.75 m/s, three times the clip's pace: at full speed play it 2.2x
+            // (any faster and the legs go frantic) and let the last bit slide
+            const float crouchTop = 1.75f, crouchRate = 2.2f;
+            ctree.AddChild(crouchWalk, -crouchTop);
+            ctree.AddChild(crouchWalk, -cs);
+            ctree.AddChild(crouchIdle, 0f);
+            ctree.AddChild(crouchWalk, cs);
+            ctree.AddChild(crouchWalk, crouchTop);
+            ctree.children = SetSpeed(SetSpeed(SetSpeed(ctree.children, 0, -crouchRate), 1, -1f), 4, crouchRate);
+            Debug.Log($"[CrewScaffolder] clip speeds crouch {cs:F2} m/s, death {death.length:F2}s, fixing {fixing.length:F2}s");
+            Link(move, crouchState, 0.25f, ("Crouch", true));
+            Link(crouchState, move, 0.25f, ("Crouch", false));
+
+            // down on the deck: plays once and holds the last frame until revived
+            AnimatorState downState = sm.AddState("Down");
+            downState.motion = death;
+            AnimatorStateTransition toDown = sm.AddAnyStateTransition(downState);
+            toDown.hasExitTime = false;
+            toDown.duration = 0.15f;
+            toDown.canTransitionToSelf = false;
+            toDown.AddCondition(AnimatorConditionMode.If, 0, "Downed");
+            Link(downState, move, 0.6f, ("Downed", false));
+
+            // kneeling over a downed crewmate while bringing them back
+            AnimatorState fixState = sm.AddState("Fixing");
+            fixState.motion = fixing;
+            Link(move, fixState, 0.3f, ("Fixing", true), ("Downed", false));
+            Link(crouchState, fixState, 0.3f, ("Fixing", true), ("Downed", false));
+            Link(fixState, move, 0.35f, ("Fixing", false));
+
+            // hit flinch: upper body only, over whatever the legs are doing
+            var hitLayer = new AnimatorControllerLayer
+            {
+                name = "Hit",
+                defaultWeight = 0f, // PlayerAvatar fades it in for each hit: an idle override layer would pin the arms
+                avatarMask = UpperBodyMask(),
+                blendingMode = AnimatorLayerBlendingMode.Override,
+                stateMachine = new AnimatorStateMachine { name = "Hit", hideFlags = HideFlags.HideInHierarchy },
+            };
+            AssetDatabase.AddObjectToAsset(hitLayer.stateMachine, ac);
+            AnimatorStateMachine hsm = hitLayer.stateMachine;
+            AnimatorState idleHit = hsm.AddState("None");
+            hsm.defaultState = idleHit;
+            foreach ((AnimationClip clip, bool head) in new[] { (hitChest, false), (hitHead, true) })
+            {
+                AnimatorState h = hsm.AddState(clip.name);
+                h.motion = clip;
+                AnimatorStateTransition t = hsm.AddAnyStateTransition(h);
+                t.hasExitTime = false;
+                t.duration = 0.05f;
+                t.canTransitionToSelf = true;
+                t.AddCondition(AnimatorConditionMode.If, 0, "Hit");
+                t.AddCondition(head ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0, "HitHead");
+                AnimatorStateTransition back = h.AddTransition(idleHit);
+                back.hasExitTime = true;
+                back.exitTime = 0.75f;
+                back.duration = 0.25f;
+            }
+
+            ac.AddLayer(hitLayer);
 
             EditorUtility.SetDirty(ac);
             return ac;
+        }
+
+        private static void Link(AnimatorState from, AnimatorState to, float duration, params (string param, bool on)[] when)
+        {
+            AnimatorStateTransition t = from.AddTransition(to);
+            t.hasExitTime = false;
+            t.duration = duration;
+            foreach ((string param, bool on) in when)
+            {
+                t.AddCondition(on ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0, param);
+            }
         }
 
         private static ChildMotion[] SetSpeed(ChildMotion[] children, int i, float speed)
@@ -307,6 +435,7 @@ namespace HullBreach.Editor
             }
 
             mesh.vertices = v;
+
             mesh.RecalculateBounds();
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(mesh, path);
@@ -394,6 +523,12 @@ namespace HullBreach.Editor
                 }
 
                 Object.DestroyImmediate(inst);
+            }
+
+            foreach (string clip in UalClips)
+            {
+                AnimationClip c = UalClip(clip);
+                Debug.Log($"[Inspect] ual clip {clip}: {(c == null ? "MISSING" : $"len {c.length:F2}s speed {c.averageSpeed} human {c.humanMotion} loop {c.isLooping}")}");
             }
 
             foreach (string clip in LoopClips)

@@ -55,6 +55,12 @@ namespace HullBreach.Editor
                 variants = System.Array.Empty<string>();
             }
 
+            if (only == "poses")
+            {
+                RenderPoses();
+                variants = System.Array.Empty<string>();
+            }
+
             if (only == "fingers")
             {
                 RenderFingers();
@@ -424,6 +430,51 @@ namespace HullBreach.Editor
                     Shoot($"fingers_{crew}_{tag}_top");
                     Object.DestroyImmediate(go);
                     go = null;
+                }
+            }
+        }
+
+        /// <summary>HB_HANDS=poses: the animator states other than plain locomotion, from the side and 3/4.</summary>
+        private static void RenderPoses()
+        {
+            (string name, System.Action<Animator> set, float secs)[] poses =
+            {
+                ("walk", a => a.SetFloat("Speed", 1f), 1.2f),
+                ("crouch_idle", a => a.SetBool("Crouch", true), 1.2f),
+                ("crouch_walk", a => { a.SetBool("Crouch", true); a.SetFloat("Speed", 1.75f); }, 1.3f),
+                ("crouch_back", a => { a.SetBool("Crouch", true); a.SetFloat("Speed", -1.75f); }, 1.3f),
+                ("down_mid", a => a.SetBool("Downed", true), 0.7f),
+                ("down", a => a.SetBool("Downed", true), 3.5f),
+                ("fixing", a => a.SetBool("Fixing", true), 2.0f),
+                ("hit_chest", a => { a.SetLayerWeight(1, 1f); a.SetTrigger("Hit"); }, 0.25f),
+                ("hit_head", a => { a.SetLayerWeight(1, 1f); a.SetBool("HitHead", true); a.SetTrigger("Hit"); }, 0.25f),
+            };
+            foreach (int crew in new[] { 0, 1 })
+            {
+                foreach ((string name, System.Action<Animator> set, float secs) in poses)
+                {
+                    GameObject go = Object.Instantiate(Resources.Load<GameObject>($"Crew/Crew_{crew}"));
+                    go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    var b = go.GetComponent<CrewBody>();
+                    b.Init();
+                    Animator a = b.Animator;
+                    a.Rebind();
+                    a.Update(0f);
+                    set(a);
+                    for (float t = 0f; t < secs; t += 1f / 30f) a.Update(1f / 30f);
+                    b.Solve();
+
+                    Transform hips = a.GetBoneTransform(HumanBodyBones.Hips), head = a.GetBoneTransform(HumanBodyBones.Head);
+                    Transform chest = a.GetBoneTransform(HumanBodyBones.Chest) ?? a.GetBoneTransform(HumanBodyBones.Spine);
+                    Bounds bb = Bounds(go);
+                    Debug.Log($"[HandShots] pose {crew} {name}: state {a.GetCurrentAnimatorStateInfo(0).shortNameHash} hips {hips.position:F2} head {head.position:F2} chest fwd {chest.forward:F2} up {chest.up:F2} bounds {bb.center:F2} size {bb.size:F2}");
+                    Size(700, 700);
+                    Vector3 c = new Vector3(bb.center.x, Mathf.Max(0.5f, bb.center.y), bb.center.z);
+                    Look(c + new Vector3(3.4f, 0.4f, 0f), c, Vector3.up, 0f, 34f);
+                    Shoot($"pose_{crew}_{name}_side");
+                    Look(c + new Vector3(2.2f, 1.2f, 2.6f), c, Vector3.up, 0f, 34f);
+                    Shoot($"pose_{crew}_{name}_34");
+                    Object.DestroyImmediate(go);
                 }
             }
         }

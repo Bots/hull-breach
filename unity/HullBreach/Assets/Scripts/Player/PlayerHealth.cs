@@ -37,6 +37,9 @@ namespace HullBreach.Player
         [Networked] public int HitCount { get; set; }
         [Networked] public Vector3 HitFrom { get; set; }
         [Networked] public int Revives { get; set; }
+
+        /// <summary>Kneeling over a downed crewmate, holding the revive. Drives the kneel animation.</summary>
+        [Networked] public NetworkBool Reviving { get; set; }
         [Networked] private TickTimer RegenAfter { get; set; }
 
         private int _hits, _revives;
@@ -117,7 +120,9 @@ namespace HullBreach.Player
 
             bool holding = LocalInput.GameplayActive && !Downed &&
                            ((Keyboard.current != null && Keyboard.current[Key.E].isPressed) || (LocalInput.Scripted && LocalInput.ScriptInteract));
-            if (holding && _interactor.CurrentTarget is PlayerHealth other && other != this && other.Downed)
+            bool reviving = holding && _interactor.CurrentTarget is PlayerHealth target && target != this && target.Downed;
+            if (HasStateAuthority && Reviving != reviving) Reviving = reviving;
+            if (reviving && _interactor.CurrentTarget is PlayerHealth other)
             {
                 LocalReviveProgress += Time.deltaTime / ReviveSeconds;
                 if (LocalReviveProgress >= 1f)
