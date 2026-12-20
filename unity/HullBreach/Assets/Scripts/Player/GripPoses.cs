@@ -38,11 +38,15 @@ namespace HullBreach.Player
     /// <summary>How the crew hold each item. Read off the geom_* renders.</summary>
     public static class GripPoses
     {
+        // properties, not static fields: Poses below is built by a static initializer, and field
+        // initializers run top to bottom, so fields declared after it would still be zero in Build()
+        // (they were, for a while: every palm built from L or R faced nowhere and fell back to up)
+        private static Vector3 L => Vector3.left;
+        private static Vector3 R => Vector3.right;
+
         private static readonly GripPose[] Poses = Build();
 
         public static GripPose For(ItemId id) => (int)id < Poses.Length ? Poses[(int)id] : null;
-
-        private static readonly Vector3 L = Vector3.left, R = Vector3.right;
 
         private static Vector3 Down(float tilt) => Quaternion.Euler(tilt, 0f, 0f) * Vector3.forward;
 
