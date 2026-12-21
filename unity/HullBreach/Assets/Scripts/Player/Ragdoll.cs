@@ -22,6 +22,7 @@ namespace HullBreach.Player
             public Rigidbody Body;
             public Collider[] Colliders;
             public Vector3 LastPos;
+            public bool Cut;
         }
 
         public static readonly List<Ragdoll> All = new();
@@ -121,7 +122,7 @@ namespace HullBreach.Player
             {
                 foreach (Collider c in p.Colliders)
                 {
-                    c.enabled = true;
+                    c.enabled = !p.Cut;
                     foreach (CharacterController m in movers) Physics.IgnoreCollision(c, m, true);
                 }
 
@@ -152,6 +153,72 @@ namespace HullBreach.Player
             _blend = 0f;
             if (_anim != null) _anim.enabled = true;
         }
+
+        // ---------------------------------------------------------------- limbs coming off
+
+        /// <summary>
+        /// A limb's gone (Gore hides it in the skin and throws a copy): its pieces from this bone
+        /// down stop touching anything and stop hanging off the body, so the stump lies right.
+        /// </summary>
+        public void Cut(Transform limb)
+        {
+            foreach (Part p in _parts)
+            {
+                if (p.Cut || p.Bone != limb && !p.Bone.IsChildOf(limb)) continue;
+                p.Cut = true;
+                foreach (Collider c in p.Colliders) c.enabled = false;
+                p.Body.useGravity = false;
+                p.Body.linearDamping = 3f;
+                p.Body.angularDamping = 3f;
+            }
+        }
+
+        /// <summary>Everything grows back (on revive).</summary>
+        public void Heal()
+        {
+            foreach (Part p in _parts)
+            {
+                if (!p.Cut) continue;
+                p.Cut = false;
+                p.Body.useGravity = true;
+                p.Body.linearDamping = 0.05f;
+                p.Body.angularDamping = 0.6f;
+            }
+        }
+
+        /// <summary>The bone of the body part nearest a point (within reach), and how fast it's moving.</summary>
+        public Transform NearestPart(Vector3 point, float reach, out Vector3 velocity)
+        {
+            velocity = Vector3.zero;
+            Transform best = null;
+            foreach (Part p in _parts)
+            {
+                if (p.Cut) continue;
+                float d = Vector3.Distance(p.Body.worldCenterOfMass, point);
+                if (d < reach)
+                {
+                    reach = d;
+                    best = p.Bone;
+                    velocity = p.Body.linearVelocity;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Velocity of the part on a bone, zero if it isn't one.</summary>
+        public Vector3 VelocityOf(Transform bone)
+        {
+            foreach (Part p in _parts)
+            {
+                if (p.Bone == bone) return p.Body.isKinematic ? Vector3.zero : p.Body.linearVelocity;
+            }
+
+            return Vector3.zero;
+        }
+
+        /// <summary>Is this collider one of this body's?</summary>
+        public bool Owns(Collider c) => c != null && c.TryGetComponent(out RagdollTarget t) && t.Ragdoll == this;
 
         // ---------------------------------------------------------------- pushes
 

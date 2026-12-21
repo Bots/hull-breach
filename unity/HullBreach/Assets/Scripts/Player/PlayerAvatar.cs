@@ -28,11 +28,15 @@ namespace HullBreach.Player
         private float _hitT = 9f;
         private PlayerHealth _health;
         private Ragdoll _ragdoll;
+        private CrewGore _gore;
 
         public int Suit { get; private set; }
 
         /// <summary>This player's floppy body, once the crew suit is in.</summary>
         public Ragdoll Ragdoll => _ragdoll;
+
+        /// <summary>The blood on this player's body.</summary>
+        public CrewGore Gore => _gore;
 
         private void Awake()
         {
@@ -60,6 +64,8 @@ namespace HullBreach.Player
             _body.SetMode(HasInputAuthority ? CrewBody.Mode.ShadowOnly : CrewBody.Mode.Full);
             _ragdoll = go.AddComponent<Ragdoll>();
             _ragdoll.Owner = _health;
+            _gore = go.AddComponent<CrewGore>();
+            _gore.Ragdoll = _ragdoll;
 
             // the placeholder capsule
             var capsule = GetComponent<MeshRenderer>();
@@ -119,6 +125,8 @@ namespace HullBreach.Player
             if (_ragdoll != null && down != _ragdoll.Limp)
             {
                 _ragdoll.SetLimp(down, down ? Shove() : default);
+                if (down) _gore.Downed();
+                else _gore.Revived();
                 if (HasInputAuthority)
                 {
                     // your own body is only a shadow until you're down: then the death cam wants to see it

@@ -311,6 +311,25 @@ namespace HullBreach.UI
             yield return Wait(1.65f);
             yield return shot("43_downed");
 
+            // a charge goes off right next to the body (just the bang, nobody's hurt by it): bits come off
+            Ragdoll body = me.GetComponent<PlayerAvatar>()?.Ragdoll;
+            if (body != null && body.Limp)
+            {
+                ItemEffects.Explosion(body.Centre + me.transform.right * 1.1f, me.gameObject.scene.GetPhysicsScene());
+                yield return Wait(0.5f);
+                yield return shot("43d_blown_apart");
+                yield return Wait(2f);
+                yield return shot("43e_bits");
+                int splats = 0, pools = 0;
+                foreach (var d in UnityEngine.Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.DecalProjector>(FindObjectsSortMode.None))
+                {
+                    if (d.name == "Splat") splats++;
+                    else if (d.name is "Pool" or "Smear") pools++;
+                }
+
+                Debug.Log($"[DiveShots] gore: {splats} splats, {pools} pools and smears, {UnityEngine.Object.FindObjectsByType<SeveredLimb>(FindObjectsSortMode.None).Length} limbs off");
+            }
+
             File.WriteAllText(Path.Combine(dir, "sig_revive"), "");
             yield return Wait(3.6f);
             yield return shot("43b_being_revived"); // the crewmate kneeling over us, if they're in view

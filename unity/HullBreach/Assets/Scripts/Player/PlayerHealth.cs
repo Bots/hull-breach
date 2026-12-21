@@ -45,6 +45,7 @@ namespace HullBreach.Player
         private int _hits, _revives;
         private bool _downed;
         private PlayerInteractor _interactor;
+        private PlayerAvatar _avatar;
 
         public float Fraction => Health / Max;
 
@@ -55,6 +56,7 @@ namespace HullBreach.Player
             _revives = Revives;
             _downed = Downed;
             _interactor = GetComponent<PlayerInteractor>();
+            _avatar = GetComponent<PlayerAvatar>();
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -101,6 +103,7 @@ namespace HullBreach.Player
                 if (more)
                 {
                     ItemEffects.Sound("player_hurt", chest, HasInputAuthority ? 0.9f : 0.7f, 20f);
+                    if (_avatar != null && _avatar.Gore != null) _avatar.Gore.Hit(HitFrom);
                     if (HasInputAuthority) LocalHit?.Invoke(0f, HitFrom);
                 }
             }

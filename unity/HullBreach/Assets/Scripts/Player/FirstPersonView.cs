@@ -36,6 +36,7 @@ namespace HullBreach.Player
         private float _down;
         private PlayerAvatar _avatar;
         private bool _deathCam;
+        private int _goreVersion;
         private float _orbitYaw, _pickYaw;
         private Vector3 _deathPos, _deathLook, _camRestPos;
         private Quaternion _camRestRot;
@@ -183,6 +184,12 @@ namespace HullBreach.Player
             if (_arms != null)
             {
                 _arms.gameObject.SetActive(_held != null);
+                CrewGore gore = _avatar != null ? _avatar.Gore : null;
+                if (gore != null && gore.Version != _goreVersion)
+                {
+                    _goreVersion = gore.Version;
+                    gore.Mirror(_arms.GetComponentsInChildren<Renderer>(true)); // your own bloody sleeves
+                }
             }
 
             Track(dt);

@@ -61,6 +61,12 @@ namespace HullBreach.Editor
                 variants = System.Array.Empty<string>();
             }
 
+            if (only == "gore")
+            {
+                RenderGore();
+                variants = System.Array.Empty<string>();
+            }
+
             if (only == "ragdoll")
             {
                 RenderRagdoll();
@@ -533,6 +539,107 @@ namespace HullBreach.Editor
             Physics.simulationMode = mode;
             Object.DestroyImmediate(floor);
             Object.DestroyImmediate(wall);
+        }
+
+        /// <summary>
+        /// Gore, stepped by hand: a crew member gets zapped a few times standing (suit paint and
+        /// splatter), goes down, loses limbs to a charge and a point blank rifle shot, then gets
+        /// revived and grows them back. Frames go to gore_*.
+        /// </summary>
+        private static void RenderGore()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(20f, 1f, 20f);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = new Vector3(1.6f, 1f, 0f);
+            wall.transform.localScale = new Vector3(0.2f, 2f, 4f);
+            SimulationMode mode = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+            PhysicsScene ph = Physics.defaultPhysicsScene;
+
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Crew/Crew_1"));
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 90f, 0f)); // facing the wall
+            var b = go.GetComponent<CrewBody>();
+            b.Init();
+            Animator a = b.Animator;
+            a.Rebind();
+            a.Update(0f);
+            for (float t = 0f; t < 0.6f; t += 1f / 30f) a.Update(1f / 30f);
+            var r = go.AddComponent<Ragdoll>();
+            var g = go.AddComponent<CrewGore>();
+            g.Ragdoll = r;
+            g.Init();
+            Ragdoll.All.Add(r);
+            CrewGore.All.Add(g);
+            void Run(float secs)
+            {
+                for (float t = 0f; t < secs; t += 1f / 60f) Physics.Simulate(1f / 60f);
+            }
+
+            // zapped from the front three times, then shot through the side
+            for (int i = 0; i < 3; i++) g.Hit(new Vector3(-1.5f, 1.3f + i * 0.2f, Random.Range(-0.4f, 0.4f)));
+            g.Shot(new Vector3(0f, 1.25f, -0.18f), Vector3.forward);
+            FrameGore(go, new Vector3(-2.2f, 1.5f, -0.6f), new Vector3(0f, 1.1f, 0f), "gore_hit_front");
+            FrameGore(go, new Vector3(0.9f, 1.6f, 2.2f), new Vector3(1f, 0.9f, 0f), "gore_wall");
+
+            r.SetLimp(true, new Vector3(-2f, 1.4f, 0.4f));
+            g.Downed();
+            Run(1.5f);
+            FrameGore(go, r.Centre + new Vector3(-1.8f, 1.6f, 1.6f), r.Centre, "gore_down");
+
+            Gore.Blast(r.Centre + new Vector3(0.6f, 0f, -0.9f), ph);
+            Ragdoll.Blast(r.Centre + new Vector3(0.6f, 0f, -0.9f), 7f, 9f);
+            Run(0.3f);
+            FrameGore(go, r.Centre + new Vector3(-2.6f, 2.4f, 2.4f), r.Centre, "gore_blast");
+            Run(1.6f);
+            Transform leg = a.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            Vector3 aim = leg.position + Vector3.up * 0.05f;
+            Gore.Bolt(aim + new Vector3(-1.5f, 1.2f, 0f), aim, true);
+            Run(1.5f);
+            FrameGore(go, r.Centre + new Vector3(-2.6f, 2.6f, 2.6f), r.Centre, "gore_popped");
+            int limbs = 0;
+            foreach (SeveredLimb l in Object.FindObjectsByType<SeveredLimb>(FindObjectsSortMode.None)) limbs++;
+            Debug.Log($"[HandShots] gore: limbs off {limbs}, splats {Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.DecalProjector>(FindObjectsSortMode.None).Length}");
+
+            g.Revived();
+            r.SetLimp(false);
+            a.enabled = true;
+            go.transform.SetPositionAndRotation(new Vector3(-1.5f, 0f, -2f), Quaternion.Euler(0f, 90f, 0f));
+            for (float t = 0f; t < 0.8f; t += 1f / 30f) a.Update(1f / 30f);
+            b.Solve();
+            FrameGore(go, new Vector3(-3.8f, 1.5f, -2.6f), new Vector3(-1.5f, 1f, -2f), "gore_regrown");
+
+            Ragdoll.All.Remove(r);
+            CrewGore.All.Remove(g);
+            Object.DestroyImmediate(go);
+            Gore.Clear();
+            Physics.simulationMode = mode;
+            Object.DestroyImmediate(floor);
+            Object.DestroyImmediate(wall);
+        }
+
+        private static void FrameGore(GameObject body, Vector3 eye, Vector3 at, string shot)
+        {
+            var baked = new System.Collections.Generic.List<GameObject>();
+            var smrs = body.GetComponentsInChildren<SkinnedMeshRenderer>();
+            foreach (SkinnedMeshRenderer smr in smrs)
+            {
+                var m = new Mesh();
+                smr.BakeMesh(m, true);
+                var go = new GameObject("baked");
+                go.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                go.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+                smr.enabled = false;
+                baked.Add(go);
+            }
+
+            Size(800, 700);
+            Look(eye, at, Vector3.up, 0f, 50f);
+            Shoot(shot);
+            foreach (GameObject go in baked) Object.DestroyImmediate(go);
+            foreach (SkinnedMeshRenderer smr in smrs) smr.enabled = true;
         }
 
         private static void FrameRagdoll(Ragdoll r, string shot)

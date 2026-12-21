@@ -351,7 +351,8 @@ namespace HullBreach.UI
             if (_vignette != null)
             {
                 _vignette.intensity.value = Mathf.Clamp01(Mathf.Max(_hurt * 0.7f, pulse, down ? 0.5f : 0f));
-                _color.saturation.value = down ? -85f : low ? Mathf.Lerp(-55f, 0f, f / 0.35f) : 0f;
+                _color.saturation.value = down ? -35f : // greyed out, but not so far the blood stops being red
+                     low ? Mathf.Lerp(-55f, 0f, f / 0.35f) : 0f;
             }
 
             if (_heart != null)

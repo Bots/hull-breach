@@ -83,7 +83,7 @@ namespace HullBreach.Player
                     Sound("clang", point, 0.9f, 30f);
                     break;
                 case 3:
-                    Spark(point, normal, 0.8f); // hit something that moves: whatever it was plays its own sound
+                    if (!Gore.Flesh(point, normal)) Spark(point, normal, 0.8f); // hit something that moves: whatever it was plays its own sound
                     break;
                 default:
                     Explosion(point, Physics.defaultPhysicsScene);
@@ -115,6 +115,7 @@ namespace HullBreach.Player
         /// </summary>
         public static void Bolt(Vector3 from, Vector3 to, Color color, float width, float life)
         {
+            Gore.Bolt(from, to, width > 0.04f); // point blank with the rifle: limbs come off
             Ragdoll.Impact(to, to - from, width > 0.04f ? 7f : 4f); // a downed crewmate flops when you shoot them
             if (_boltMat == null)
             {
@@ -188,6 +189,7 @@ namespace HullBreach.Player
             }
 
             Sound("explosion", at, 1f, 80f);
+            Gore.Blast(at, physics);
             Ragdoll.Blast(at, 7f, 9f);
             HullBreach.AI.ThreatNoise.Emit(at, HullBreach.AI.ThreatNoise.Blast);
             if (physics.Raycast(at + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 2f, ~0, QueryTriggerInteraction.Ignore))
