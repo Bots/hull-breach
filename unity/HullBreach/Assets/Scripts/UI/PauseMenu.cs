@@ -47,11 +47,11 @@ namespace HullBreach.UI
 
             _main = UiAssets.Box();
             column.Add(_main);
-            _main.Add(UiAssets.Text("DIVE IN PROGRESS   //   THE SHIP DOESN'T WAIT", "kicker", "pause-kicker"));
+            _main.Add(UiAssets.Text("DIVE IN PROGRESS   //   THIS DOESN'T ACTUALLY PAUSE ANYTHING", "kicker", "pause-kicker"));
             _main.Add(UiAssets.Text("PAUSED", "pause-title", "display"));
-            _main.Add(MainMenuView.Item("01", "RESUME", "Back to work.", Close));
+            _main.Add(MainMenuView.Item("01", "RESUME", "Back to work. Unpaid.", Close));
             _main.Add(MainMenuView.Item("02", "SETTINGS", "Controls, video, audio.", () => Page(1)));
-            _main.Add(MainMenuView.Item("03", "LEAVE DIVE", "Back to the main menu. Your crew stays on board.",
+            _main.Add(MainMenuView.Item("03", "LEAVE DIVE", "Back to the main menu. Your crew stays on board and talks about you.",
                 () => Confirm("LEAVE THE DIVE?", LeaveDive)));
             _main.Add(MainMenuView.Item("04", "QUIT TO DESKTOP", null, () => Confirm("QUIT TO DESKTOP?", Quit), small: true));
 

@@ -131,5 +131,36 @@ def main():
     print("wrote", len(jobs), "Botsone decals")
 
 
+AMBER = (214, 128, 30, 255)
+STEEL = (52, 58, 66, 255)
+TEAL = (34, 96, 104, 255)
+POSTERS = os.path.normpath(os.path.join(OUT, "..", "..", "..", "Resources", "Posters"))
+
+
+def posters():
+    """The pool the dive picks its morale posters from at runtime (PosterShuffle.cs), the two
+    originals plus the ones where Botsone's comms team clearly gave up."""
+    os.makedirs(POSTERS, exist_ok=True)
+    gt.rng = np.random.default_rng(2112)
+    jobs = {
+        "poster_safety": poster("SAFETY IS|EVERYONE'S|JOB", "DAYS WITHOUT A|PRESSURE INCIDENT:|  0 0 0", "BOTSONE INDUSTRIES", RED),
+        "poster_hull": poster("A BOTSONE|HULL NEVER|BREAKS", "REPORT ALL HAIRLINE|CRACKS TO YOUR|SHIFT SUPERVISOR", SLOGAN, STEEL),
+        "poster_employee": poster("EMPLOYEE|OF THE|MONTH", "PHOTO PENDING.|POSITION VACANT|SINCE 2094", "BOTSONE INDUSTRIES", AMBER),
+        "poster_lift": poster("LIFT WITH|YOUR|LEGS", "NOT YOUR ELBOWS.|WE HAVE SEEN|YOUR ELBOWS.", SLOGAN, STEEL),
+        "poster_hardhat": poster("HARD HATS|ARE|MANDATORY", "YES, IN SPACE.|NO, WE WON'T|EXPLAIN.", "BOTSONE INDUSTRIES", AMBER),
+        "poster_morale": poster("MORALE|IS|MANDATORY", "SMILING IS NOW|PART OF YOUR|SHIFT.", SLOGAN, TEAL),
+        "poster_laser": poster("THINK|BEFORE YOU|LASER", "ONE IN FOUR|BOLTS HITS A|COWORKER.", "BOTSONE INDUSTRIES", RED),
+        "poster_family": poster("WE'RE|A|FAMILY", "AND FAMILY|DOESN'T ASK|ABOUT BACK PAY.", SLOGAN, TEAL),
+        "poster_hands": poster("KEEP YOUR|HANDS|ATTACHED", "LOST HANDS ARE|BILLED TO YOUR|NEXT OF KIN.", "BOTSONE INDUSTRIES", RED),
+        "poster_drones": poster("REPO|DRONES ARE|FRIENDS", "THEY JUST WANT|THEIR STUFF|BACK.", SLOGAN, STEEL),
+    }
+    for name, img in jobs.items():
+        img.save(os.path.join(POSTERS, f"{name}.png"), optimize=True)
+    print("wrote", len(jobs), "posters to", POSTERS)
+
+
 if __name__ == "__main__":
-    main()
+    if "--posters" in sys.argv:
+        posters()
+    else:
+        main()

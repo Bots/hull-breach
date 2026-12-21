@@ -34,6 +34,12 @@ namespace HullBreach.Player
         private Hud _hud;
         private PlayerHealth _health;
         private float _down;
+        private PlayerAvatar _avatar;
+        private bool _deathCam;
+        private float _orbitYaw, _pickYaw;
+        private Vector3 _deathPos, _deathLook, _camRestPos;
+        private Quaternion _camRestRot;
+        private static readonly RaycastHit[] CamHits = new RaycastHit[16];
 
         private static void OnLocalHit(float amount, Vector3 from) => _shake = Mathf.Max(_shake, 0.75f);
 
@@ -71,6 +77,7 @@ namespace HullBreach.Player
             _inv = GetComponent<Inventory>();
             _weapons = GetComponent<PlayerWeapons>();
             _health = GetComponent<PlayerHealth>();
+            _avatar = GetComponent<PlayerAvatar>();
         }
 
         public override void Spawned()
@@ -96,6 +103,8 @@ namespace HullBreach.Player
                 return;
             }
 
+            _camRestPos = _cam.transform.localPosition;
+            _camRestRot = _cam.transform.localRotation;
             _cam.nearClipPlane = 0.02f; // the viewmodel sits a few centimetres in front of the eye
             _baseFov = GameSettings.FieldOfView;
 
@@ -362,6 +371,8 @@ namespace HullBreach.Player
                 _pivot.localRotation *= Quaternion.Euler(0f, 0f, -22f * Mathf.SmoothStep(0f, 1f, _down));
             }
 
+            DeathCam(dt);
+
             if (_shake > 0.001f && _pivot != null)
             {
                 float s = _shake * _shake;
@@ -371,6 +382,85 @@ namespace HullBreach.Player
                     (Mathf.PerlinNoise(Time.time * 25f, 5f) - 0.5f) * 4f * s);
                 _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.5f);
             }
+        }
+
+        /// <summary>
+        /// Down: the camera pulls out of your head to watch your own ragdoll, orbiting with your
+        /// mouse and kept clear of walls, then drops back into your eyes when someone gets you up.
+        /// </summary>
+        private void DeathCam(float dt)
+        {
+            Ragdoll rag = _avatar != null ? _avatar.Ragdoll : null;
+            if (_pivot == null) return;
+            if (rag != null && rag.Limp)
+            {
+                Vector3 target = rag.Centre + Vector3.up * 0.25f;
+                Vector3 look = _pivot.forward;
+                look.y = 0f;
+                look = look.sqrMagnitude > 1e-4f ? look.normalized : transform.forward;
+                Vector3 want = Orbit(target, look);
+                _deathPos = _deathCam ? Vector3.Lerp(_deathPos, want, 1f - Mathf.Exp(-dt * 6f)) : want;
+                _deathLook = _deathCam ? Vector3.Lerp(_deathLook, target, 1f - Mathf.Exp(-dt * 10f)) : target;
+                _deathCam = true;
+            }
+
+            if (!_deathCam) return;
+            float k = Mathf.SmoothStep(0f, 1f, _down);
+            if (k <= 0.001f && (rag == null || !rag.Limp))
+            {
+                _deathCam = false;
+                _cam.transform.localPosition = _camRestPos;
+                _cam.transform.localRotation = _camRestRot;
+                return;
+            }
+
+            Vector3 eye = _pivot.TransformPoint(_camRestPos);
+            Quaternion eyeRot = _pivot.rotation * _camRestRot;
+            Vector3 pos = Vector3.Lerp(eye, _deathPos, k);
+            _cam.transform.SetPositionAndRotation(pos, Quaternion.Slerp(eyeRot, Quaternion.LookRotation(_deathLook - _deathPos), k));
+        }
+
+        private static readonly float[] OrbitYaws = { 0f, 40f, -40f, 80f, -80f, 120f, -120f, 160f, -160f };
+
+        /// <summary>
+        /// Where to watch the body from: behind it along your mouse direction if there's room, else
+        /// whichever angle round it has the most space (a cramped corridor ends up looking down it).
+        /// </summary>
+        private Vector3 Orbit(Vector3 target, Vector3 look)
+        {
+            Vector3 best = target + Vector3.up * 1.5f;
+            float bestScore = float.MinValue;
+            foreach (float yaw in OrbitYaws)
+            {
+                Vector3 back = Quaternion.Euler(0f, yaw, 0f) * -look;
+                float room = Room(target, (back * 2.4f + Vector3.up * 1.4f).normalized, 2.8f);
+                float score = Mathf.Min(room, 2.8f) - Mathf.Abs(yaw) * 0.004f + (yaw == _orbitYaw ? 0.25f : 0f); // stick with the last pick unless another is clearly better
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = target + (back * 2.4f + Vector3.up * 1.4f).normalized * Mathf.Max(0.6f, room);
+                    _pickYaw = yaw;
+                }
+            }
+
+            _orbitYaw = _pickYaw;
+            return best;
+        }
+
+        /// <summary>How far a camera-sized ball gets from the body along a direction before it hits something solid.</summary>
+        private float Room(Vector3 from, Vector3 dir, float len)
+        {
+            int n = gameObject.scene.GetPhysicsScene().SphereCast(from, 0.3f, dir, CamHits, len, ~0, QueryTriggerInteraction.Ignore);
+            float best = len;
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = CamHits[i].collider;
+                if (c is CharacterController || c.GetComponent<RagdollTarget>() != null || c.transform.IsChildOf(transform)) continue;
+                if (CamHits[i].distance <= 0f) continue; // started inside it: the body's lying against it, look past
+                best = Mathf.Min(best, CamHits[i].distance);
+            }
+
+            return best;
         }
     }
 }

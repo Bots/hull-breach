@@ -34,6 +34,7 @@ namespace HullBreach.UI
         private CreditsPanel _credits;
         private SkillTreePanel _skills;
         private Label _skillsSub;
+        private Label _splash;
         private State _skillsReturn = State.Main;
         private TextField _codeField;
         private Label _joinError, _connectingText, _statusText, _roomCode, _roomHint, _copyHint;
@@ -108,19 +109,27 @@ namespace HullBreach.UI
             logo.AddToClassList("logo");
             logo.AddToClassList("reveal");
             column.Add(logo);
+            // a yellow splash line hanging off the logo, a new one every time the menu opens
+            _splash = UiAssets.Text(Quips.Pick(Quips.Splash), "splash");
+            logo.Add(_splash);
+            _splash.schedule.Execute(() =>
+            {
+                float s = 1f + 0.045f * Mathf.Sin(Time.realtimeSinceStartup * 7f);
+                _splash.style.scale = new Scale(new Vector3(s, s, 1f));
+            }).Every(16);
             column.Add(UiAssets.Text("SALVAGE CONTRACT BN-0471   //   BOTSONE INDUSTRIES", "kicker", "tagline", "reveal"));
 
             // title list
             _main = UiAssets.Box();
             column.Add(_main);
-            _main.Add(Item("01", "CREATE CREW", "Host a salvage run. Up to four of you.", CreateRoom));
-            _main.Add(Item("02", "JOIN CREW", "Got a five letter crew code? Punch it in.", () => Show(State.Join)));
+            _main.Add(Item("01", "CREATE CREW", "Host a salvage run. Up to four idiots, you included.", CreateRoom));
+            _main.Add(Item("02", "JOIN CREW", "Got a five letter crew code? Make them read it out twice.", () => Show(State.Join)));
             VisualElement skillsItem = Item("03", "SKILL TREE", "", () => OpenSkills(State.Main));
             _skillsSub = skillsItem.Q<Label>(className: "menu-sub");
             _main.Add(skillsItem);
             _main.Add(Item("04", "SETTINGS", null, () => Show(State.Settings), small: true));
             _main.Add(Item("05", "CREDITS", null, () => Show(State.Credits), small: true));
-            _main.Add(Item("06", "QUIT", "Leave the hull to rot.", Quit, small: true));
+            _main.Add(Item("06", "QUIT", "Leave the hull to rot. It's used to it.", Quit, small: true));
 
             _settings = new SettingsPanel(() => Show(State.Main));
             column.Add(_settings.Root);
@@ -133,7 +142,7 @@ namespace HullBreach.UI
             _join = UiAssets.Box();
             column.Add(_join);
             _join.Add(UiAssets.Text("JOIN CREW", "join-title", "reveal"));
-            _join.Add(UiAssets.Text("ENTER THE CREW CODE YOUR HOST IS READING OUT", "caption", "reveal"));
+            _join.Add(UiAssets.Text("ENTER THE CREW CODE YOUR HOST IS YELLING AT YOU", "caption", "reveal"));
             _codeField = new TextField { maxLength = 5, isDelayed = false, selectAllOnFocus = false, selectAllOnMouseUp = false };
             _codeField.AddToClassList("code-field");
             _codeField.AddToClassList("reveal");
@@ -185,7 +194,7 @@ namespace HullBreach.UI
             _roomCode.RegisterCallback<ClickEvent>(_ =>
             {
                 GUIUtility.systemCopyBuffer = _connector != null ? _connector.CurrentRoomCode : "";
-                _copyHint.text = "COPIED TO CLIPBOARD";
+                _copyHint.text = "COPIED. GO PASTE IT IN THE GROUP CHAT.";
             });
             _room.Add(_roomCode);
             _copyHint = UiAssets.Text("CLICK THE CODE TO COPY IT. READ IT OUT TO YOUR CREW.", "caption", "reveal");
@@ -226,11 +235,12 @@ namespace HullBreach.UI
             _card.Add(UiAssets.Text("WORK ORDER", "kicker"));
             _card.Add(UiAssets.Text("CONTRACT BN-0471", "card-title"));
             CardRow("VESSEL", "BOTSONE HULL BN-0471", false);
-            CardRow("CONDITION", "DERELICT", true);
+            CardRow("CONDITION", "HONESTLY NOT GREAT", true);
             CardRow("SECTIONS", "A TO E, FOUR AIRLOCKS", false);
             CardRow("CREW", "2 TO 4", false);
             CardRow("EXTRACTION", "SECTION E", false);
-            _card.Add(UiAssets.Text("\"Built to hold.\" Strip it, then get out before it stops holding.", "card-quote"));
+            CardRow("HAZARD PAY", "LOL", true);
+            _card.Add(UiAssets.Text("\"Built to hold.\" It did not. Strip it and get out before it finishes not holding.", "card-quote"));
 
             // status bar
             var status = UiAssets.Box("status-bar", "fade");
@@ -332,7 +342,7 @@ namespace HullBreach.UI
             {
                 var save = HullBreach.SkillTree.SaveData.Current;
                 _skillsSub.text = save.DivesCompleted == 0
-                    ? "Dives pay salvage. Spend it on your headset and visor."
+                    ? "Dives pay salvage. Blow it on headset and visor upgrades."
                     : $"{save.Salvage} salvage banked. Spend it on your headset and visor.";
             }
 
@@ -368,7 +378,7 @@ namespace HullBreach.UI
                 return;
             }
 
-            _connectingText.text = "SPINNING UP A NEW CREW CHANNEL...";
+            _connectingText.text = "SPINNING UP A CREW CHANNEL. HOLD TIGHT...";
             Show(State.Connecting);
             Observe(_connector.CreateRoom(), "COULDN'T CREATE A CREW");
         }
@@ -380,13 +390,13 @@ namespace HullBreach.UI
             string code = _codeField.value.Trim();
             if (code.Length == 0)
             {
-                _joinError.text = "TYPE A CODE FIRST";
+                _joinError.text = "TYPE A CODE FIRST, CHIEF";
                 return;
             }
 
             _connectingText.text = $"HAILING CREW {code}...";
             Show(State.Connecting);
-            Observe(_connector.JoinRoom(code), $"NO CREW ANSWERED ON {code}");
+            Observe(_connector.JoinRoom(code), $"NO CREW ANSWERED ON {code}. TYPO?");
         }
 
         public void ToggleReady()
@@ -520,11 +530,13 @@ namespace HullBreach.UI
                 Fusion.PlayerRef p = players[i];
                 bool ready = lobby.IsReady(p);
                 name.text = $"DIVER {p.PlayerId:00}";
-                tag.text = p == lobby.Runner.LocalPlayer ? "YOU" : "";
+                int key = Quips.Key(_connector.CurrentRoomCode) + p.PlayerId;
+                string nick = Quips.Pick(Quips.Nicknames, key);
+                tag.text = p == lobby.Runner.LocalPlayer ? "YOU  //  " + nick : nick;
                 led.style.visibility = Visibility.Visible;
                 led.EnableInClassList("off", false);
                 led.EnableInClassList("warn", !ready);
-                state.text = ready ? "READY" : "SUITING UP";
+                state.text = ready ? "READY" : Quips.Pick(Quips.NotReady, key);
             }
 
             bool localReady = lobby.IsReady(lobby.Runner.LocalPlayer);
@@ -534,9 +546,9 @@ namespace HullBreach.UI
             bool host = lobby.Runner.IsSceneAuthority;
             _startBtn.style.display = host ? DisplayStyle.Flex : DisplayStyle.None;
             _startBtn.SetEnabled(lobby.CanStartDive);
-            _roomHint.text = !host ? "THE HOST STARTS THE DIVE ONCE EVERYONE'S READY."
-                : lobby.CanStartDive ? "EVERYONE'S SUITED UP. START WHEN YOU ARE."
-                : "WAITING FOR THE WHOLE CREW TO READY UP.";
+            _roomHint.text = !host ? "THE HOST HITS START ONCE EVERYONE'S READY. NAG THEM."
+                : lobby.CanStartDive ? "EVERYONE'S READY. NO TAKEBACKS. HIT START."
+                : "WAITING ON THE SLOW ONE TO READY UP.";
         }
     }
 }

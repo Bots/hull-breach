@@ -465,6 +465,28 @@ def write_skills():
 
 
 
+def pa_chime():
+    """Botsone PA: a tired two-note ding-dong through a cheap ceiling speaker."""
+    t = t_axis(1.6)
+    sig = np.zeros_like(t)
+    for at, f in ((0.0, 784.0), (0.42, 622.25)):  # G5 down to D#5
+        u = np.clip(t - at, 0, None)
+        on = (t >= at).astype(float)
+        tone = np.sin(2 * np.pi * f * u) + 0.35 * np.sin(2 * np.pi * 2 * f * u) + 0.12 * np.sin(2 * np.pi * 3 * f * u)
+        sig += on * tone * decay(u, 0.45) * np.clip(u / 0.004, 0, 1)
+    # tinny speaker: lose the lows and highs, then a little crunch
+    spec = np.fft.rfft(sig)
+    freqs = np.fft.rfftfreq(len(sig), 1 / RATE)
+    spec *= np.clip((freqs - 350) / 400, 0, 1) * np.clip((5200 - freqs) / 2000, 0, 1)
+    sig = np.fft.irfft(spec, len(sig))
+    sig = np.tanh(sig / (np.max(np.abs(sig)) + 1e-12) * 2.2)
+    return normalize(sig, -4.0)
+
+
+def write_pa():
+    write_ogg(pa_chime(), "../Resources/Sfx/pa_chime.ogg")
+
+
 if __name__ == "__main__":
     import sys
     if "--weapons" in sys.argv:
@@ -472,6 +494,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--threat" in sys.argv:
         threat()
+        sys.exit(0)
+    if "--pa" in sys.argv:
+        write_pa()
         sys.exit(0)
     if "--skills" in sys.argv:
         write_skills()
@@ -487,3 +512,4 @@ if __name__ == "__main__":
     weapons()  # after the older sounds, so the shared seed leaves them unchanged
     threat()
     write_skills()
+    write_pa()

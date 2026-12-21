@@ -21,23 +21,30 @@ namespace HullBreach.UI
 
         private static readonly string[] Tips =
         {
-            "Comms fall apart with distance and interference. Drop a relay and that patch of ship goes quiet and clear.",
-            "Conflux Vents: only one of you can see the sequence. Everyone else is listening for which vent to seal.",
-            "Cipher Lock glyphs only show when comms are quiet. Somebody has to stand still and talk.",
-            "Dead Man's Switch: release together on the count. Early or late sets off the breach alarm.",
-            "Something on this ship listens. Alarms and wrong answers bring it to you.",
-            "Four airlocks between you and extraction. None of them open for one person.",
-            "Relays are one use. Spend them where the signal dies, not where it's merely bad.",
-            "Botsone Industries reminds all contractors that the hull was built to hold.",
+            "Comms get crunchy with distance and interference. Drop a relay and that bit of ship goes quiet and clear.",
+            "Conflux Vents: only one of you can see the order. Everyone else just has to trust them. Good luck with that.",
+            "Cipher Lock glyphs only show when comms are quiet. Somebody has to stand still and talk. Not you, you're loud.",
+            "Dead Man's Switch: let go together on the count. Early or late sets off the alarm and everyone blames you.",
+            "Something on this ship listens. Alarms and wrong answers bring it over. It's a repo drone. You owe it money.",
+            "Four airlocks between you and extraction. None of them open for one person. Make friends.",
+            "Relays are one use. Spend them where the signal's dead, not where it's just annoying.",
+            "Botsone Industries reminds all contractors that the hull was built to hold. Legal has asked us to stop saying that.",
+            "The crew wear hard hats in space. Nobody at Botsone can tell you why.",
+            "If a crewmate's arm goes through a wall, no it didn't.",
+            "Lasers don't reload, they recharge. Same button, fancier word.",
+            "Getting downed isn't the end. Lying there while your friends argue about who revives you is.",
+            "Shooting a downed crewmate does no damage. It does make them flop. We checked.",
+            "Your suit is rated to 1.4 atmospheres and roughly zero sarcasm.",
         };
 
         private static readonly (string text, string result, string cls)[] DiveLog =
         {
             ("DOCKING CLAMPS", "ENGAGED", "ok"),
             ("CABIN PRESSURE, SECTION A", "HOLDING", "ok"),
-            ("AIRLOCK SEALS A-B THROUGH D-E", "UNVERIFIED", "warn"),
+            ("AIRLOCK SEALS A-B THROUGH D-E", "PROBABLY FINE", "warn"),
             ("MAIN POWER", "5% AND FALLING", "warn"),
-            ("CREW SUIT TELEMETRY", "NOMINAL", "ok"),
+            ("CREW HANDS", "ATTACHED", "ok"),
+            ("SAFETY INSPECTION", "SKIPPED", "bad"),
             ("BIOLOGICAL SCAN", "INCONCLUSIVE", "bad"),
         };
 
@@ -56,7 +63,7 @@ namespace HullBreach.UI
         public static void ShowBoot(string waitForScene) => Get()?.Open(false, waitForScene, "POWERING DECK TERMINAL");
 
         /// <summary>The crew heading back to the room after a dive (the boot look, its own caption).</summary>
-        public static void ShowReturn() => Get()?.Open(false, "Lobby", "CREW RECOVERED   //   BACK ON THE SHUTTLE");
+        public static void ShowReturn() => Get()?.Open(false, "Lobby", "CREW RECOVERED   //   MOSTLY");
 
         /// <summary>The dive briefing, until the Dive scene is in.</summary>
         public static void ShowDive(string waitForScene = "Dive") => Get()?.Open(true, waitForScene, null);
@@ -222,7 +229,8 @@ namespace HullBreach.UI
 
                 _progressFill.style.width = Length.Percent(_progress * 100f);
                 _percent.text = $"{Mathf.FloorToInt(_progress * 100f)}%";
-                _phase.text = _progress < 0.3f ? "MATCHING DRIFT" : _progress < 0.6f ? "EXTENDING BOARDING TUBE" : _progress < 0.95f ? "EQUALISING PRESSURE" : "HATCH OPEN";
+                _phase.text = _progress < 0.25f ? "MATCHING DRIFT" : _progress < 0.5f ? "EXTENDING BOARDING TUBE" : _progress < 0.7f ? "FINDING EVERYONE'S HARD HATS"
+                    : _progress < 0.95f ? "EQUALISING PRESSURE" : "HATCH OPEN";
 
                 int want = Mathf.Min(_logLines.Count, Mathf.FloorToInt(age / 0.38f));
                 for (; _logShown < want; _logShown++)

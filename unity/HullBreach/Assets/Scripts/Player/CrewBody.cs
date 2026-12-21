@@ -219,7 +219,13 @@ namespace HullBreach.Player
             }
         }
 
-        private void LateUpdate() => Solve();
+        /// <summary>Set while the body is a ragdoll (and getting back up): the IK and finger poses keep off it.</summary>
+        public bool Frozen { get; set; }
+
+        private void LateUpdate()
+        {
+            if (!Frozen) Solve();
+        }
 
         /// <summary>Lean and hand IK on top of the animated pose. Public so editor tools can pose a body outside Play Mode.</summary>
         public void Solve()

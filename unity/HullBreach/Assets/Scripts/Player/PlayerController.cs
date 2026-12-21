@@ -114,8 +114,13 @@ namespace HullBreach.Player
             }
         }
 
+        /// <summary>Screenshot runs steer themselves: they leave the mouse alone so whoever's at the desk keeps their cursor.</summary>
+        private static readonly bool NoGrab = System.Array.Exists(System.Environment.GetCommandLineArgs(),
+            a => a == "-hbdiveshot" || a == "-hbmenushot" || a == "-hbnograb");
+
         public static void LockCursor()
         {
+            if (NoGrab) return;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }

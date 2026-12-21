@@ -115,6 +115,7 @@ namespace HullBreach.Player
         /// </summary>
         public static void Bolt(Vector3 from, Vector3 to, Color color, float width, float life)
         {
+            Ragdoll.Impact(to, to - from, width > 0.04f ? 7f : 4f); // a downed crewmate flops when you shoot them
             if (_boltMat == null)
             {
                 _boltMat = Resources.Load<Material>("Fx/LaserBolt");
@@ -187,6 +188,7 @@ namespace HullBreach.Player
             }
 
             Sound("explosion", at, 1f, 80f);
+            Ragdoll.Blast(at, 7f, 9f);
             HullBreach.AI.ThreatNoise.Emit(at, HullBreach.AI.ThreatNoise.Blast);
             if (physics.Raycast(at + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 2f, ~0, QueryTriggerInteraction.Ignore))
             {

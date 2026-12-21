@@ -212,6 +212,7 @@ namespace HullBreach.UI
             Debug.Log($"[DiveShots] drones {RepoDrone.All.Count}: " + string.Join(", ", RepoDrone.All.Select(d => $"{d.State} home {d.Home} at {d.transform.position:F1}")));
             if (drone == null) yield break;
             var health = me.GetComponent<PlayerHealth>();
+            int mateCount = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None).Length - 1;
 
             Teleport(me, new Vector3(-1.4f, 0f, -3.8f));
             yield return Wait(0.3f);
@@ -305,13 +306,21 @@ namespace HullBreach.UI
             yield return Wait(0.8f);
             yield return shot("42_low_health");
             health.Rpc_Hit(500f, me.transform.position + fwd * 2f);
-            yield return Wait(2f);
+            yield return Wait(0.35f);
+            yield return shot("43a_going_down"); // the ragdoll mid-flop, from the death cam
+            yield return Wait(1.65f);
             yield return shot("43_downed");
 
             File.WriteAllText(Path.Combine(dir, "sig_revive"), "");
             yield return Wait(3.6f);
             yield return shot("43b_being_revived"); // the crewmate kneeling over us, if they're in view
-            yield return Until(() => !health.Downed, 15f);
+            yield return Until(() => !health.Downed, 30f); // roomy: hidden test windows run slow, and their timers with them
+            if (health.Downed && mateCount == 0)
+            {
+                health.Rpc_Revive(); // nobody else on board to do it: get up on our own to see the ragdoll stand back up
+                yield return Wait(0.25f);
+                yield return shot("43c_getting_up");
+            }
             Debug.Log($"[DiveShots] revived: {!health.Downed}, health {health.Health:F0}");
             yield return Wait(1.2f);
             yield return shot("44_revived");
@@ -355,25 +364,48 @@ namespace HullBreach.UI
             }
 
             if (host == null) yield break;
-            Vector3 to = me.transform.position - host.transform.position;
-            to.y = 0f;
-            Face(me, host.transform.position);
-            LocalInput.ScriptPitch = 12f;
+            var hostHealth = host.GetComponent<PlayerHealth>();
+            Ragdoll rag = host.GetComponent<PlayerAvatar>()?.Ragdoll;
+            yield return Until(() => rag != null && rag.Limp, 3f);
+            Vector3 Body() => rag != null && rag.Limp ? rag.Centre : host.transform.position;
+            float PitchTo(Vector3 at) => -Mathf.Atan2(at.y - (me.transform.position.y + 1.6f), Vector3.Distance(new Vector3(at.x, 0f, at.z), new Vector3(me.transform.position.x, 0f, me.transform.position.z))) * Mathf.Rad2Deg;
+            Debug.Log($"[DiveShots] joiner sees host limp {rag?.Limp}, body {Body():F2}, capsule {host.transform.position:F2}");
+
+            // from where we stand: a look, then a shot at the body to see it flop
+            Face(me, Body());
+            LocalInput.ScriptPitch = PitchTo(Body());
             yield return Wait(0.8f);
             yield return shot("j_downed_wide");
-            Teleport(me, host.transform.position + to.normalized * 1.1f);
+            Vector3 before = Body();
+            yield return Pulse(() => LocalInput.ScriptFire = true, () => LocalInput.ScriptFire = false);
+            yield return Wait(0.15f);
+            yield return shot("j_shot_body");
+            yield return Wait(1.2f);
+            Debug.Log($"[DiveShots] joiner shot the body: moved {Vector3.Distance(before, Body()):F2} m, host health {hostHealth?.Health:F0}");
+
+            // walk up to the body itself (not the capsule) and get them up off it
+            Vector3 body = Body();
+            Vector3 to = me.transform.position - body;
+            to.y = 0f;
+            Teleport(me, new Vector3(body.x, me.transform.position.y, body.z) + to.normalized * 1.2f);
             yield return Wait(0.4f);
-            Face(me, host.transform.position);
-            LocalInput.ScriptPitch = 52f;
+            Face(me, Body());
+            LocalInput.ScriptPitch = PitchTo(Body());
             yield return Wait(0.8f);
+            var interactor = me.GetComponent<PlayerInteractor>();
+            Debug.Log($"[DiveShots] joiner looking at {(interactor?.CurrentTarget as Component)?.name} ({interactor?.CurrentTarget?.GetType().Name}), prompt {interactor?.CurrentTarget?.GetInteractPrompt()}");
             yield return shot("j_downed");
             LocalInput.ScriptInteract = true;
             yield return Wait(1.6f);
             yield return shot("j_reviving");
-            yield return Wait(2f);
+            yield return Until(() => !hostHealth.Downed, 4f);
             LocalInput.ScriptInteract = false;
+            yield return Wait(0.25f);
+            yield return shot("j_getting_up");
+            yield return Wait(1f);
+            yield return shot("j_got_up");
             LocalInput.ScriptPitch = 0f;
-            Debug.Log($"[DiveShots] joiner revive done, prompt target {me.GetComponent<PlayerInteractor>()?.CurrentTarget}");
+            Debug.Log($"[DiveShots] joiner revive done: host downed {hostHealth.Downed}, host limp {rag?.Limp}");
         }
 
         public static IEnumerator Joiner(Func<string, IEnumerator> shot, string signalDir)

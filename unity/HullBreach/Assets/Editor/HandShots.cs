@@ -61,6 +61,12 @@ namespace HullBreach.Editor
                 variants = System.Array.Empty<string>();
             }
 
+            if (only == "ragdoll")
+            {
+                RenderRagdoll();
+                variants = System.Array.Empty<string>();
+            }
+
             if (only == "fingers")
             {
                 RenderFingers();
@@ -464,6 +470,98 @@ namespace HullBreach.Editor
         }
 
         /// <summary>HB_HANDS=poses: the animator states other than plain locomotion, from the side and 3/4.</summary>
+        /// <summary>
+        /// Ragdolls, stepped by hand: a crew member in their idle gets shoved over (back, to the side),
+        /// then shot and blown up where they lie. Frames go to ragdoll_*.
+        /// </summary>
+        private static void RenderRagdoll()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(20f, 1f, 20f);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = new Vector3(1.6f, 1f, 0f);
+            wall.transform.localScale = new Vector3(0.2f, 2f, 4f);
+            SimulationMode mode = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+            (string name, Vector3 shove)[] cases =
+            {
+                ("back", new Vector3(0f, 1.6f, -2.8f)),
+                ("side", new Vector3(2.8f, 1.6f, 0.3f)),
+            };
+            foreach ((string name, Vector3 shove) in cases)
+            {
+                GameObject go = Object.Instantiate(Resources.Load<GameObject>("Crew/Crew_1"));
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var b = go.GetComponent<CrewBody>();
+                b.Init();
+                Animator a = b.Animator;
+                a.Rebind();
+                a.Update(0f);
+                for (float t = 0f; t < 0.6f; t += 1f / 30f) a.Update(1f / 30f);
+                var r = go.AddComponent<Ragdoll>();
+                Ragdoll.All.Add(r);
+                r.SetLimp(true, shove);
+                Debug.Log($"[HandShots] ragdoll {name}: built {r.Built} limp {r.Limp} bodies {go.GetComponentsInChildren<Rigidbody>().Length}");
+                float clock = 0f;
+                void Run(float until)
+                {
+                    for (; clock < until; clock += 1f / 60f) Physics.Simulate(1f / 60f);
+                }
+
+                foreach (float at in new[] { 0.15f, 0.45f, 1.0f, 2.5f })
+                {
+                    Run(at);
+                    FrameRagdoll(r, $"ragdoll_{name}_{at:0.00}");
+                }
+
+                Ragdoll.Impact(r.Centre + Vector3.up * 0.1f, new Vector3(-1f, 0f, 0.3f), 7f);
+                Run(clock + 0.25f);
+                FrameRagdoll(r, $"ragdoll_{name}_shot");
+                Run(clock + 1.5f);
+                Ragdoll.Blast(r.Centre + new Vector3(-0.6f, -0.1f, 0.8f), 7f, 9f);
+                Run(clock + 0.3f);
+                FrameRagdoll(r, $"ragdoll_{name}_blast");
+                Run(clock + 2.5f);
+                FrameRagdoll(r, $"ragdoll_{name}_blast_land");
+                Debug.Log($"[HandShots] ragdoll {name}: came to rest at {r.Centre:F2}");
+                r.SetLimp(false);
+                Ragdoll.All.Remove(r);
+                Object.DestroyImmediate(go);
+            }
+
+            Physics.simulationMode = mode;
+            Object.DestroyImmediate(floor);
+            Object.DestroyImmediate(wall);
+        }
+
+        private static void FrameRagdoll(Ragdoll r, string shot)
+        {
+            // outside the player loop the skinned meshes don't re-skin after physics moves the
+            // bones: bake them into plain meshes for the shot
+            var baked = new System.Collections.Generic.List<GameObject>();
+            var smrs = r.GetComponentsInChildren<SkinnedMeshRenderer>();
+            foreach (SkinnedMeshRenderer smr in smrs)
+            {
+                var m = new Mesh();
+                smr.BakeMesh(m, true);
+                var go = new GameObject("baked");
+                go.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                go.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+                smr.enabled = false;
+                baked.Add(go);
+            }
+
+            Size(700, 700);
+            Vector3 c = r.Centre;
+            c.y = Mathf.Max(c.y, 0.4f);
+            Look(c + new Vector3(-2.2f, 1.6f, 2.4f), c, Vector3.up, 0f, 45f);
+            Shoot(shot);
+            foreach (GameObject go in baked) Object.DestroyImmediate(go);
+            foreach (SkinnedMeshRenderer smr in smrs) smr.enabled = true;
+        }
+
         private static void RenderPoses()
         {
             (string name, System.Action<Animator> set, float secs)[] poses =
